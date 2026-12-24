@@ -36,6 +36,10 @@ nav button { text-align: left; }
   .ingredients input:checked + span { text-decoration: none; }
   .ingredients label::before { content: "•"; }
 }
+.recipe-photo { margin: 1.25rem 0 0; }
+.recipe-photo img { display: block; max-width: 100%; border-radius: .5rem; }
+.recipe-photo figcaption { margin-top: .35rem; }
+@media print { .recipe-photo { display: none; } }
 [hidden] { display: none !important; }
 </style>
 </head>
@@ -65,7 +69,7 @@ const status = document.querySelector('#status');
 const signIn = document.querySelector('#sign-in');
 const signOut = document.querySelector('#sign-out');
 const reader = document.querySelector('#reader');
-function mountCookbook(recipes) {
+function mountCookbook(recipes, session) {
 const scales = ['½×', '1×', '2×', '3×'];
 const search = document.querySelector('#search');
 const category = document.querySelector('#category');
@@ -161,6 +165,14 @@ function renderRecipe() {
   article.replaceChildren(label, heading, toolbar, element('h3', 'Ingredients'), ingredients,
     element('h3', 'Instructions'), steps, element('p', recipe.note));
   setScale(1);
+  if (recipe.id === 'apple-oats') {
+    const figure = element('figure');
+    figure.className = 'recipe-photo';
+    const caption = element('figcaption', 'Fictional pilot photo');
+    figure.append(caption);
+    article.append(figure);
+    showPhoto(figure, session);
+  }
 }
 
 [...new Set(recipes.map(recipe => recipe.category))].sort().forEach(name => category.append(new Option(name, name)));
@@ -176,6 +188,33 @@ function showSignedOut(message) {
   signIn.hidden = false;
   signIn.disabled = false;
   signOut.hidden = true;
+}
+
+async function showPhoto(figure, session) {
+  try {
+    const response = await fetch(projectUrl + '/functions/v1/cookbook?photo=apple-oats', {
+      headers: { Authorization: 'Bearer ' + session.access_token, apikey: publishableKey },
+      cache: 'no-store',
+    });
+    if (!response.ok || response.headers.get('content-type') !== 'image/jpeg') {
+      throw Error('Photo unavailable');
+    }
+    const blob = await response.blob();
+    if (!figure.isConnected) return;
+    const photo = document.createElement('img');
+    photo.alt = 'Bowl of oatmeal topped with diced apple and cinnamon';
+    const objectUrl = URL.createObjectURL(blob);
+    photo.onload = () => URL.revokeObjectURL(objectUrl);
+    photo.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      photo.remove();
+      figure.append(document.createTextNode('Photo unavailable.'));
+    };
+    photo.src = objectUrl;
+    figure.prepend(photo);
+  } catch {
+    figure.append(document.createTextNode('Photo unavailable.'));
+  }
 }
 
 async function loadRecipes(session, client) {
@@ -202,7 +241,7 @@ async function loadRecipes(session, client) {
     status.textContent = 'No pilot recipes are available.';
     return;
   }
-  mountCookbook(result.recipes);
+  mountCookbook(result.recipes, session);
   status.textContent = 'Signed in. Showing fictional pilot recipes.';
 }
 
