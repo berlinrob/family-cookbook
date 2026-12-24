@@ -44,6 +44,62 @@ nav button { text-align: left; }
   <h1>Family Cookbook</h1>
   <p>Family pilot</p>
 </header>
-<main style="display:block"><article><h2>Family sign-in is being set up</h2><p>The cookbook will be available here once Google sign-in is ready for approved family members.</p></article></main>
+<main style="display:block"><article><h2>Family sign-in</h2><p id="status" role="status">Preparing Google sign-in…</p><button id="sign-in" hidden>Continue with Google</button><button id="sign-out" hidden>Sign out</button></article></main>
+<script type="module">
+const projectUrl = 'https://uolwhkglelboetvvbxbc.supabase.co';
+const publishableKey = 'sb_publishable_eWAm7STSiho2CqdhlRlEJg_M0xDq-TX';
+const returnUrl = 'https://berlinrob.github.io/family-cookbook/';
+const status = document.querySelector('#status');
+const signIn = document.querySelector('#sign-in');
+const signOut = document.querySelector('#sign-out');
+const callback = new URL(location.href);
+const callbackError = callback.searchParams.has('error') ||
+  new URLSearchParams(callback.hash.slice(1)).has('error');
+
+try {
+  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
+  const client = createClient(projectUrl, publishableKey, {
+    auth: { flowType: 'pkce', storageKey: 'family-cookbook-pilot-auth' },
+  });
+
+  function showSignedOut(message) {
+    status.textContent = message;
+    signIn.hidden = false;
+    signIn.disabled = false;
+    signOut.hidden = true;
+  }
+
+  const { data, error } = await client.auth.getUser();
+  if (callbackError) history.replaceState(null, '', returnUrl);
+  if (data?.user && !error) {
+    status.textContent = 'Google sign-in succeeded for ' + (data.user.email || 'your account') +
+      '. Recipe access is still being connected.';
+    signOut.hidden = false;
+  } else {
+    showSignedOut(callbackError ? 'Google sign-in could not be completed. Please try again.' :
+      'Use your Google account to test sign-in.');
+  }
+
+  signIn.onclick = async () => {
+    signIn.disabled = true;
+    try {
+      const { error } = await client.auth.signInWithOAuth({
+        provider: 'google', options: { redirectTo: returnUrl },
+      });
+      if (error) showSignedOut('Google sign-in could not start. Please try again.');
+    } catch {
+      showSignedOut('Google sign-in could not start. Please try again.');
+    }
+  };
+
+  signOut.onclick = async () => {
+    const { error } = await client.auth.signOut({ scope: 'local' });
+    if (error) status.textContent = 'Sign-out could not be completed. Please try again.';
+    else showSignedOut('You are signed out.');
+  };
+} catch {
+  status.textContent = 'Google sign-in could not load. Please reload the page to try again.';
+}
+</script>
 </body>
 </html>
