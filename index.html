@@ -40,6 +40,8 @@ nav button { text-align: left; }
 .recipe-photo img { display: block; max-width: 100%; border-radius: .5rem; }
 .recipe-photo figcaption { margin-top: .35rem; }
 @media print { .recipe-photo { display: none; } }
+.ingredients label:has(input:checked) .quantity { text-decoration: line-through; }
+@media print { .original-photos { display: none; } .ingredients label:has(input:checked) .quantity { text-decoration: none; } }
 [hidden] { display: none !important; }
 </style>
 </head>
@@ -190,9 +192,156 @@ function showSignedOut(message) {
   signOut.hidden = true;
 }
 
-async function showPhoto(figure, session) {
+function mountLegacyCookbook(recipes, session) {
+  const search = document.querySelector('#search');
+  const category = document.querySelector('#category');
+  const index = document.querySelector('#index');
+  const count = document.querySelector('#count');
+  const article = document.querySelector('#recipe');
+  const checked = new Set();
+  const tags = new Set(['p', 'strong', 'em', 'br', 'h3', 'h4', 'ul', 'ol',
+    'li', 'label', 'input', 'span', 'a', 'table', 'tbody', 'thead', 'tr', 'td', 'th']);
+  const scales = [['1/2', '½×'], ['1', '1×'], ['2', '2×'], ['3', '3×']];
+  let current = recipes.find(recipe => '#recipe-' + recipe.id === location.hash) || recipes[0];
+
+  function element(tag, text) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function normalize(text) {
+    return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+  }
+
+  function recipeBody(recipe) {
+    const template = element('template');
+    template.innerHTML = recipe.body;
+    const body = element('div');
+    function appendSafe(source, target) {
+      for (const child of source.childNodes) {
+        if (child.nodeType === Node.TEXT_NODE) {
+          target.append(document.createTextNode(child.textContent));
+        } else if (child.nodeType === Node.ELEMENT_NODE && tags.has(child.localName)) {
+          const clean = element(child.localName);
+          for (const name of ['ingredients', 'ingredient', 'quantity']) {
+            if (child.classList.contains(name)) clean.classList.add(name);
+          }
+          if (child.localName === 'input') {
+            if (child.type !== 'checkbox' || !child.hasAttribute('data-check')) continue;
+            clean.type = 'checkbox';
+            clean.dataset.check = child.dataset.check;
+          }
+          if (child.localName === 'span' && clean.classList.contains('quantity')) {
+            clean.dataset.scales = child.dataset.scales;
+          }
+          if (child.localName === 'a') {
+            const href = child.getAttribute('href');
+            if (/^https?:\/\//i.test(href || '')) clean.href = href;
+          }
+          appendSafe(child, clean);
+          target.append(clean);
+        }
+      }
+    }
+    appendSafe(template.content, body);
+    return body;
+  }
+
+  function renderIndex() {
+    const query = normalize(search.value.trim());
+    const matches = recipes.filter(recipe =>
+      (!category.value || recipe.category === category.value) &&
+      normalize(recipe.title + ' ' + recipe.search).includes(query));
+    count.textContent = matches.length + ' of ' + recipes.length + ' recipes';
+    index.replaceChildren(...matches.map(recipe => {
+      const button = element('button', recipe.title);
+      button.setAttribute('aria-current', String(recipe === current));
+      button.onclick = () => {
+        current = recipe;
+        history.replaceState(null, '', '#recipe-' + recipe.id);
+        renderRecipe();
+        renderIndex();
+        article.querySelector('h2').focus();
+      };
+      return button;
+    }));
+  }
+
+  function renderRecipe() {
+    const recipe = current;
+    const body = recipeBody(recipe);
+    const title = element('h2', recipe.title);
+    title.id = 'recipe-title';
+    title.tabIndex = -1;
+    const label = element('p', recipe.category);
+    label.className = 'eyebrow';
+    const toolbar = element('div');
+    toolbar.className = 'toolbar';
+    toolbar.append(element('span', 'Ingredient quantities'));
+    const quantities = Array.from(body.querySelectorAll('.quantity[data-scales]'), node => {
+      try { return { node, values: JSON.parse(node.dataset.scales) }; }
+      catch { return { node, values: {} }; }
+    });
+    const buttons = scales.map(([key, text]) => {
+      const button = element('button', text);
+      button.setAttribute('aria-pressed', String(key === '1'));
+      button.onclick = () => {
+        buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+        for (const { node, values } of quantities) {
+          if (typeof values[key] === 'string') node.textContent = values[key];
+        }
+      };
+      return button;
+    });
+    const checks = body.querySelectorAll('input[data-check]');
+    for (const input of checks) {
+      const key = recipe.id + ':' + input.dataset.check;
+      input.checked = checked.has(key);
+      input.onchange = () => {
+        if (input.checked) checked.add(key);
+        else checked.delete(key);
+      };
+    }
+    const reset = element('button', 'Clear checks');
+    reset.onclick = () => {
+      for (const input of checks) {
+        input.checked = false;
+        checked.delete(recipe.id + ':' + input.dataset.check);
+      }
+    };
+    const print = element('button', 'Print recipe');
+    print.onclick = () => window.print();
+    toolbar.append(...buttons, reset, print);
+    article.replaceChildren(label, title, toolbar, body);
+    if (recipe.photos.length) {
+      const details = element('details');
+      details.className = 'original-photos';
+      details.append(element('summary', recipe.photos.length === 1 ? 'View original photograph' : 'View original photographs'));
+      details.addEventListener('toggle', () => {
+        if (!details.open || details.querySelector('figure')) return;
+        recipe.photos.forEach((key, index) => {
+          const figure = element('figure');
+          figure.className = 'recipe-photo';
+          details.append(figure);
+          showPhoto(figure, session, key, 'Original photograph ' + (index + 1) + ' for ' + recipe.title);
+        });
+      });
+      article.append(details);
+    }
+  }
+
+  [...new Set(recipes.map(recipe => recipe.category))].sort().forEach(name => category.append(new Option(name, name)));
+  search.addEventListener('input', renderIndex);
+  category.addEventListener('change', renderIndex);
+  renderRecipe();
+  renderIndex();
+  reader.hidden = false;
+}
+
+async function showPhoto(figure, session, key = 'apple-oats', alt = 'Bowl of oatmeal topped with diced apple and cinnamon') {
   try {
-    const response = await fetch(projectUrl + '/functions/v1/cookbook?photo=apple-oats', {
+    const response = await fetch(projectUrl + '/functions/v1/cookbook?photo=' + encodeURIComponent(key), {
       headers: { Authorization: 'Bearer ' + session.access_token, apikey: publishableKey },
       cache: 'no-store',
     });
@@ -202,7 +351,7 @@ async function showPhoto(figure, session) {
     const blob = await response.blob();
     if (!figure.isConnected) return;
     const photo = document.createElement('img');
-    photo.alt = 'Bowl of oatmeal topped with diced apple and cinnamon';
+    photo.alt = alt;
     const objectUrl = URL.createObjectURL(blob);
     photo.onload = () => URL.revokeObjectURL(objectUrl);
     photo.onerror = () => {
@@ -241,8 +390,13 @@ async function loadRecipes(session, client) {
     status.textContent = 'No pilot recipes are available.';
     return;
   }
-  mountCookbook(result.recipes, session);
-  status.textContent = 'Signed in. Showing fictional pilot recipes.';
+  if (result.format === 'family-cookbook-legacy-v1') {
+    mountLegacyCookbook(result.recipes, session);
+    status.textContent = 'Signed in. Showing the family cookbook.';
+  } else {
+    mountCookbook(result.recipes, session);
+    status.textContent = 'Signed in. Showing fictional pilot recipes.';
+  }
 }
 
 const callback = new URL(location.href);
