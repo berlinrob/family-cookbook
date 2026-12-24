@@ -36,6 +36,7 @@ nav button { text-align: left; }
   .ingredients input:checked + span { text-decoration: none; }
   .ingredients label::before { content: "•"; }
 }
+[hidden] { display: none !important; }
 </style>
 </head>
 <body>
@@ -45,6 +46,17 @@ nav button { text-align: left; }
   <p>Family pilot</p>
 </header>
 <main style="display:block"><article><h2>Family sign-in</h2><p id="status" role="status">Preparing Google sign-in…</p><button id="sign-in" hidden>Continue with Google</button><button id="sign-out" hidden>Sign out</button></article></main>
+<main id="reader" hidden>
+  <aside aria-label="Recipe index">
+    <label for="search">Find a recipe</label>
+    <input id="search" type="search">
+    <label for="category">Category</label>
+    <select id="category"><option value="">All categories</option></select>
+    <p id="count" aria-live="polite"></p>
+    <nav id="index" aria-label="Recipes"></nav>
+  </aside>
+  <article id="recipe" aria-labelledby="recipe-title"></article>
+</main>
 <script type="module">
 const projectUrl = 'https://uolwhkglelboetvvbxbc.supabase.co';
 const publishableKey = 'sb_publishable_eWAm7STSiho2CqdhlRlEJg_M0xDq-TX';
@@ -52,6 +64,135 @@ const returnUrl = 'https://berlinrob.github.io/family-cookbook/';
 const status = document.querySelector('#status');
 const signIn = document.querySelector('#sign-in');
 const signOut = document.querySelector('#sign-out');
+const reader = document.querySelector('#reader');
+function mountCookbook(recipes) {
+const scales = ['½×', '1×', '2×', '3×'];
+const search = document.querySelector('#search');
+const category = document.querySelector('#category');
+const index = document.querySelector('#index');
+const count = document.querySelector('#count');
+const article = document.querySelector('#recipe');
+const checks = new Map();
+let current = recipes.find(recipe => '#' + recipe.id === location.hash) || recipes[0];
+
+function element(tag, text) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function normalize(text) {
+  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+}
+
+function renderIndex() {
+  const query = normalize(search.value.trim());
+  const matches = recipes.filter(recipe => {
+    const searchable = [recipe.title, recipe.note, ...recipe.ingredients.map(item => item.name), ...recipe.steps];
+    return (!category.value || category.value === recipe.category) && normalize(searchable.join(' ')).includes(query);
+  });
+  count.textContent = matches.length + ' of ' + recipes.length + ' recipes';
+  index.replaceChildren(...matches.map(recipe => {
+    const button = element('button', recipe.title);
+    button.setAttribute('aria-current', String(recipe === current));
+    button.onclick = () => {
+      current = recipe;
+      history.replaceState(null, '', '#' + recipe.id);
+      renderRecipe();
+      renderIndex();
+      article.querySelector('h2').focus();
+    };
+    return button;
+  }));
+}
+
+function renderRecipe() {
+  const recipe = current;
+  if (!checks.has(recipe.id)) checks.set(recipe.id, new Set());
+  const checked = checks.get(recipe.id);
+  const heading = element('h2', recipe.title);
+  heading.id = 'recipe-title';
+  heading.tabIndex = -1;
+  const label = element('p', recipe.category);
+  label.className = 'eyebrow';
+  const toolbar = element('div');
+  toolbar.className = 'toolbar';
+  toolbar.append(element('span', 'Ingredient quantities'));
+  const ingredients = element('ul');
+  ingredients.className = 'ingredients';
+  const amounts = recipe.ingredients.map((ingredient, itemIndex) => {
+    const row = element('li');
+    const label = element('label');
+    const checkbox = element('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = checked.has(itemIndex);
+    checkbox.onchange = () => {
+      if (checkbox.checked) checked.add(itemIndex);
+      else checked.delete(itemIndex);
+    };
+    const amount = element('span');
+    label.append(checkbox, amount);
+    row.append(label);
+    ingredients.append(row);
+    return amount;
+  });
+  const buttons = scales.map((scale, value) => {
+    const button = element('button', scale);
+    button.onclick = () => setScale(value);
+    return button;
+  });
+  function setScale(value) {
+    buttons.forEach((button, position) => button.setAttribute('aria-pressed', String(position === value)));
+    amounts.forEach((amount, position) => {
+      const ingredient = recipe.ingredients[position];
+      amount.textContent = ingredient.units[value] + ' ' + ingredient.name;
+    });
+  }
+  const reset = element('button', 'Clear checks');
+  reset.onclick = () => {
+    checked.clear();
+    ingredients.querySelectorAll('input').forEach(input => { input.checked = false; });
+  };
+  const print = element('button', 'Print recipe');
+  print.onclick = () => window.print();
+  toolbar.append(...buttons, reset, print);
+  const steps = element('ol');
+  steps.append(...recipe.steps.map(step => element('li', step)));
+  article.replaceChildren(label, heading, toolbar, element('h3', 'Ingredients'), ingredients,
+    element('h3', 'Instructions'), steps, element('p', recipe.note));
+  setScale(1);
+}
+
+[...new Set(recipes.map(recipe => recipe.category))].sort().forEach(name => category.append(new Option(name, name)));
+search.addEventListener('input', renderIndex);
+category.addEventListener('change', renderIndex);
+renderRecipe();
+renderIndex();
+  reader.hidden = false;
+}
+
+async function loadRecipes(session) {
+  const response = await fetch(projectUrl + '/functions/v1/cookbook', {
+    headers: { Authorization: 'Bearer ' + session.access_token, apikey: publishableKey },
+    cache: 'no-store',
+  });
+  if (response.status === 403) {
+    status.textContent = 'This Google account is not on the family access list.';
+    return;
+  }
+  if (!response.ok) {
+    status.textContent = 'Google sign-in succeeded. Recipes are temporarily unavailable.';
+    return;
+  }
+  const result = await response.json();
+  if (!Array.isArray(result.recipes) || result.recipes.length === 0) {
+    status.textContent = 'No pilot recipes are available.';
+    return;
+  }
+  mountCookbook(result.recipes);
+  status.textContent = 'Signed in. Showing fictional pilot recipes.';
+}
+
 const callback = new URL(location.href);
 const callbackError = callback.searchParams.has('error') ||
   new URLSearchParams(callback.hash.slice(1)).has('error');
@@ -72,9 +213,13 @@ try {
   const { data, error } = await client.auth.getUser();
   if (callbackError) history.replaceState(null, '', returnUrl);
   if (data?.user && !error) {
-    status.textContent = 'Google sign-in succeeded for ' + (data.user.email || 'your account') +
-      '. Recipe access is still being connected.';
     signOut.hidden = false;
+    status.textContent = 'Loading the private cookbook…';
+    const { data: { session } } = await client.auth.getSession();
+    if (session) {
+      try { await loadRecipes(session); }
+      catch { status.textContent = 'Google sign-in succeeded. Recipes are temporarily unavailable.'; }
+    } else showSignedOut('Your session expired. Please sign in again.');
   } else {
     showSignedOut(callbackError ? 'Google sign-in could not be completed. Please try again.' :
       'Use your Google account to test sign-in.');
@@ -95,7 +240,7 @@ try {
   signOut.onclick = async () => {
     const { error } = await client.auth.signOut({ scope: 'local' });
     if (error) status.textContent = 'Sign-out could not be completed. Please try again.';
-    else showSignedOut('You are signed out.');
+    else location.replace(returnUrl);
   };
 } catch {
   status.textContent = 'Google sign-in could not load. Please reload the page to try again.';
