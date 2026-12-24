@@ -171,13 +171,26 @@ renderIndex();
   reader.hidden = false;
 }
 
-async function loadRecipes(session) {
+function showSignedOut(message) {
+  status.textContent = message;
+  signIn.hidden = false;
+  signIn.disabled = false;
+  signOut.hidden = true;
+}
+
+async function loadRecipes(session, client) {
   const response = await fetch(projectUrl + '/functions/v1/cookbook', {
     headers: { Authorization: 'Bearer ' + session.access_token, apikey: publishableKey },
     cache: 'no-store',
   });
   if (response.status === 403) {
-    status.textContent = 'This Google account is not on the family access list.';
+    const message = 'Access denied. Sign in with an approved family Google account.';
+    const { error } = await client.auth.signOut({ scope: 'local' });
+    if (error) {
+      status.textContent = 'Access denied. Sign out to try another Google account.';
+    } else {
+      showSignedOut(message);
+    }
     return;
   }
   if (!response.ok) {
@@ -203,13 +216,6 @@ try {
     auth: { flowType: 'pkce', storageKey: 'family-cookbook-pilot-auth' },
   });
 
-  function showSignedOut(message) {
-    status.textContent = message;
-    signIn.hidden = false;
-    signIn.disabled = false;
-    signOut.hidden = true;
-  }
-
   const { data, error } = await client.auth.getUser();
   if (callbackError) history.replaceState(null, '', returnUrl);
   if (data?.user && !error) {
@@ -217,7 +223,7 @@ try {
     status.textContent = 'Loading the private cookbook…';
     const { data: { session } } = await client.auth.getSession();
     if (session) {
-      try { await loadRecipes(session); }
+      try { await loadRecipes(session, client); }
       catch { status.textContent = 'Google sign-in succeeded. Recipes are temporarily unavailable.'; }
     } else showSignedOut('Your session expired. Please sign in again.');
   } else {
@@ -229,7 +235,7 @@ try {
     signIn.disabled = true;
     try {
       const { error } = await client.auth.signInWithOAuth({
-        provider: 'google', options: { redirectTo: returnUrl },
+        provider: 'google', options: { redirectTo: returnUrl, queryParams: { prompt: 'select_account' } },
       });
       if (error) showSignedOut('Google sign-in could not start. Please try again.');
     } catch {
