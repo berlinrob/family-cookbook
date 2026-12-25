@@ -44,16 +44,162 @@ nav button { text-align: left; }
 .ingredients label:has(input:checked) .quantity { text-decoration: line-through; }
 @media print { .original-photos { display: none; } .ingredients label:has(input:checked) .quantity { text-decoration: none; } }
 [hidden] { display: none !important; }
+/* The website uses the same palette and ornament shapes as the printed magnet. */
+:root {
+  --paper: #fbf5e7;
+  --ink: #203d34;
+  --green: #203d34;
+  --line: #d6be86;
+  --gold: #af8a4c;
+  --red: #b71a2b;
+  --script: "Apple Chancery", "URW Chancery L", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+}
+body {
+  font-family: Georgia, "Times New Roman", serif;
+  background: var(--green);
+}
+.masthead {
+  position: relative;
+  margin: clamp(.5rem, 2vw, 1.5rem) auto 0;
+  width: min(75rem, calc(100% - clamp(1rem, 4vw, 3rem)));
+  padding: clamp(1rem, 3vw, 2rem) 1.1rem;
+  border: 3px double var(--gold);
+  border-radius: 1rem 1rem 0 0;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: center;
+}
+.masthead::before, .masthead::after, .flourish {
+  background: center / contain no-repeat url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZQAAABQCAYAAAA+y4O2AAADDElEQVR42u3dy3EbMQwA0FUm5fniZlKEm/HF/dknz2QycmR6lwRAvFeAtOIHILkkdRwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADF3BQBj7y+PL2f/YznP2/amjpEQkGwuZ7gpE6RUBBwWgajqPL6brmoTyQU0gbEmQHhf88iEH1dVvfKJqosM7UnJBQSJJIsnfzeMwpAcWV29rMNGCQUBBzPrF5Dn1kiklBoOhN5fXl6n9XJJZY9yyRjwvjO0p1kJqF4LzKxIzxa1xdE65fB5/fOGox0D+Aj76AqlYeEslFjXBloVjb0yN/brX5XzUI712+13Yoj9aDCjFbTjFy7z1qy/baIujYrPSx50Wf0tmrU2mVUm/13RNW3WYuEwuYdKnp2stuItsKzZ5yRSiwNEkrE2rplrd7JxBZps1KxJlfcvqnofru0dhwsVBrJVusv2QYTdonlbYe/ZlXuyG6CbPcQZdiTL5kcwztRRg/LSSY173971D86xpPR335F3J4yQzl7WKnbUlm1NeHMS11V21TFNl+pTDvOVkbrZ9Yh09CE0qURVL1SomIyybbuX/X5qraHbte3/HTGmzahzLpMrnrlV7/SwSYLdkwqO8eX0d80I+6m2eXlXIFkgrYxa3a3c3w58xtS7vLy4vLaZ47utJWXutg7qVzx3baZHz0PNmYvxBmjnn8/s9vVKlj6WvXdFWYt1ZLfzUvtXLeCRnXU6ESGpBI1Q8p082/1TQU3f2N7pPlr06ilBO9MqDYImZXMOsUYtw0nOMC04v8/JBO8U8nRVzIckqzUL39Xbsh/F/SVFe8wFIz1l8+2VO18zZktxmJO09uGq+xLj/onRMmEzEcH7n1etfvFuvQzgaTJjMEFnqxoKysGK2bWEgqBswfJxCBjp+2uEoqEQvBVNjpfzZezlets5qlu7VlCISCA6XRUPwRshi2hEJxcdDh2HShp2xIKQNoT6gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACz1AZqZE971W8YqAAAAAElFTkSuQmCC");
+}
+.masthead::before, .masthead::after {
+  content: "";
+  position: absolute;
+  top: 1rem;
+  width: min(13vw, 7rem);
+  height: 1.3rem;
+}
+.masthead::before { left: 1rem; }
+.masthead::after { right: 1rem; }
+.masthead .kicker {
+  font: 700 .74rem/1.4 system-ui, sans-serif;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+h1 {
+  color: var(--green);
+  font: italic 700 clamp(2.3rem, 7vw, 5.3rem)/1.08 var(--script);
+  margin: .45rem 0 .3rem;
+  text-wrap: balance;
+}
+.masthead .heart {
+  display: block;
+  width: clamp(2.7rem, 6vw, 4rem);
+  height: auto;
+  margin: .25rem auto;
+  mix-blend-mode: multiply;
+}
+.masthead .blessing {
+  margin: .15rem auto 0;
+  max-width: 32rem;
+  font: italic clamp(1rem, 2.3vw, 1.25rem)/1.3 var(--script);
+  text-wrap: balance;
+}
+.flourish { height: 1rem; width: 7rem; margin: .25rem auto; }
+main {
+  width: min(75rem, calc(100% - clamp(1rem, 4vw, 3rem)));
+  max-width: none;
+  background: var(--paper);
+  padding: clamp(.7rem, 2.5vw, 2rem);
+  border-inline: 3px double var(--gold);
+}
+#account { display: block; padding-block: 0 clamp(.7rem, 2vw, 1.4rem); }
+#account article { max-width: 38rem; margin: auto; text-align: center; }
+#account article h2 { margin: 0 0 .35rem; }
+#account article p { margin: .25rem 0 .55rem; }
+#reader {
+  border-bottom: 3px double var(--gold);
+  border-radius: 0 0 1rem 1rem;
+  margin-bottom: clamp(.5rem, 2vw, 1.5rem);
+  grid-template-columns: minmax(13rem, 1fr) minmax(0, 2.6fr);
+}
+aside, article {
+  border: 1px solid var(--line);
+  background: #fffaf0;
+  border-radius: .65rem;
+  padding: clamp(.85rem, 2vw, 1.5rem);
+  min-width: 0;
+}
+aside {
+  position: sticky;
+  top: .7rem;
+}
+aside input, aside select, button {
+  min-height: 44px;
+  font-size: 1rem;
+}
+input[type=search], select, button {
+  background: #fffdf7;
+  border-color: #947952;
+  border-radius: .38rem;
+}
+button:hover { border-color: var(--green); }
+button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+  outline: 3px solid var(--red);
+  outline-offset: 2px;
+}
+#sign-in {
+  background: var(--green);
+  color: white;
+  padding: .5rem 1rem;
+}
+#reader nav { max-height: min(52vh, 39rem); overflow: auto; padding: 2px 4px 4px; }
+#reader nav button { padding-inline: .65rem; }
+#count { margin: .5rem 0; font-size: .94rem; }
+article h2 { font-size: clamp(1.7rem, 3.5vw, 2.65rem); overflow-wrap: anywhere; text-wrap: balance; }
+article h3, article h4 { margin: 1.2em 0 .4em; color: var(--green); }
+article p { overflow-wrap: anywhere; }
+article a { color: #8e202b; }
+.toolbar { font-family: system-ui, sans-serif; font-size: .9rem; }
+.toolbar span:first-child { flex-basis: 100%; font-weight: 650; }
+.ingredients input { width: 1.1rem; height: 1.1rem; accent-color: var(--green); flex: 0 0 auto; }
+.ingredients label { min-height: 2.75rem; align-items: center; }
+.original-photos summary { min-height: 44px; cursor: pointer; display: list-item; padding: .6rem 0; }
+.recipe-photo img { height: auto; width: 100%; border: 1px solid var(--line); }
+article table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+article td, article th { padding: .25rem .5rem; border-bottom: 1px solid var(--line); }
+@media (max-width: 48rem) {
+  #reader { grid-template-columns: minmax(0, 1fr); gap: .9rem; }
+  aside { position: static; }
+  #reader nav { max-height: 12.5rem; }
+  #recipe { scroll-margin-top: .5rem; }
+  #recipe ol, #recipe ul:not(.ingredients) { padding-inline-start: 1.5rem; }
+}
+@media (max-width: 360px) {
+  .masthead::before, .masthead::after { display: none; }
+}
+@media print {
+  .masthead, #account, aside { display: none !important; }
+  body, #reader, #reader article { background: white; color: #222; }
+  #reader { display: block; width: 100%; margin: 0; padding: 0; border: 0; }
+  #reader article { padding: 0; border: 0; }
+  #reader article h2 { font-size: 22pt; }
+  #reader article h3, #reader article h4 { break-after: avoid; }
+  #reader .ingredients label { min-height: 0; padding-block: 0; }
+}
+
 </style>
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 </head>
 <body>
-<header>
-  <p>From our family kitchen</p>
+<header class="masthead">
+  <p class="kicker">From our family kitchen</p>
   <h1>Family Cookbook</h1>
-  <p>Family pilot</p>
+  <img class="heart" src="./apple-touch-icon.png" width="180" height="180" alt="">
+  <div class="flourish" aria-hidden="true"></div>
+  <p class="blessing">Blessed are those who bring dessert, for they shall be invited back.</p>
 </header>
-<main style="display:block"><article><h2>Family sign-in</h2><p id="status" role="status">Preparing Google sign-in…</p><button id="sign-in" hidden>Continue with Google</button><button id="sign-out" hidden>Sign out</button></article></main>
+<main id="account"><article><h2>Family sign-in</h2><p id="status" role="status">Preparing Google sign-in…</p><button id="sign-in" hidden>Continue with Google</button><button id="sign-out" hidden>Sign out</button></article></main>
 <main id="reader" hidden>
   <aside aria-label="Recipe index">
     <label for="search">Find a recipe</label>
@@ -108,7 +254,8 @@ function renderIndex() {
       history.replaceState(null, '', '#' + recipe.id);
       renderRecipe();
       renderIndex();
-      article.querySelector('h2').focus();
+      article.querySelector('h2').focus({ preventScroll: true });
+        if (matchMedia('(max-width: 48rem)').matches) article.scrollIntoView({ block: 'start' });
     };
     return button;
   }));
@@ -264,7 +411,8 @@ function mountLegacyCookbook(recipes, session) {
         history.replaceState(null, '', '#recipe-' + recipe.id);
         renderRecipe();
         renderIndex();
-        article.querySelector('h2').focus();
+        article.querySelector('h2').focus({ preventScroll: true });
+        if (matchMedia('(max-width: 48rem)').matches) article.scrollIntoView({ block: 'start' });
       };
       return button;
     }));
