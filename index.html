@@ -412,6 +412,12 @@ article td, article th { padding: .25rem .5rem; border-bottom: 1px solid var(--l
   background:#eadfc7;
   border-color:var(--gold);
 }
+#reader #index { scrollbar-gutter:stable; overscroll-behavior-y:contain; }
+#recipe-scroll-cue {
+  display:block; width:100%; margin-top:.4rem; min-height:44px;
+  border-color:var(--line); background:#f1e8d6;
+  color:var(--green); font:650 .85rem/1.35 system-ui,sans-serif;
+}
 </style>
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 </head>
@@ -458,6 +464,7 @@ article td, article th { padding: .25rem .5rem; border-bottom: 1px solid var(--l
     <select id="category"><option value="">All categories</option></select>
     <p id="count" aria-live="polite"></p>
     <nav id="index" aria-label="Recipes"></nav>
+    <button type="button" id="recipe-scroll-cue" aria-controls="index" hidden>More recipes ↓</button>
   </aside>
   <article id="recipe" aria-labelledby="recipe-title"></article>
 </main>
@@ -1065,6 +1072,25 @@ function mountLegacyCookbook(recipes, client, userId) {
   const category = document.querySelector('#category');
   const index = document.querySelector('#index');
   const count = document.querySelector('#count');
+  const scrollCue = document.querySelector('#recipe-scroll-cue');
+
+  function updateScrollCue() {
+    const overflow = index.scrollHeight - index.clientHeight;
+    scrollCue.hidden = overflow < 4;
+    const atEnd = index.scrollTop >= overflow - 4;
+    scrollCue.textContent = atEnd ? 'Back to top ↑' : 'More recipes ↓';
+  }
+
+  scrollCue.onclick = () => {
+    const atEnd = index.scrollTop >= index.scrollHeight - index.clientHeight - 4;
+    index.scrollTo({
+      top: atEnd ? 0 : index.scrollTop + Math.max(1, index.clientHeight - 44),
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+  };
+  index.addEventListener('scroll', updateScrollCue, { passive: true });
+  if (typeof ResizeObserver === 'function') new ResizeObserver(updateScrollCue).observe(index);
+
   const article = document.querySelector('#recipe');
   const checked = new Set();
   const favoritesKey = 'family-cookbook-favorites:' + userId;
@@ -1144,12 +1170,15 @@ function mountLegacyCookbook(recipes, client, userId) {
       (matches.length ? matches.length + (matches.length === 1 ? ' favorite' : ' favorites') :
         (favorites.size ? 'No favorites match your search.' : 'Tap a recipe’s heart to add it here.')) :
       matches.length + ' of ' + recipes.length + ' recipes';
+    const previousScroll = index.scrollTop;
     index.replaceChildren(...matches.map(recipe => {
       const button = element('button', recipe.title);
       button.setAttribute('aria-current', String(recipe === current));
       button.onclick = () => openRecipe(recipe);
       return button;
     }));
+    index.scrollTop = previousScroll;
+    updateScrollCue();
   }
 
   function renderRecipe() {
@@ -1349,18 +1378,21 @@ function mountLegacyCookbook(recipes, client, userId) {
     favoritesOnly = on;
     search.value = '';
     category.value = '';
+    index.scrollTop = 0;
     showRecipes.setAttribute('aria-pressed', String(!on));
     showFavorites.setAttribute('aria-pressed', String(on));
     renderIndex();
   }
   showRecipes.onclick = () => setFavoritesOnly(false);
   showFavorites.onclick = () => setFavoritesOnly(true);
-  search.addEventListener('input', renderIndex);
-  category.addEventListener('change', renderIndex);
+  const filterRecipes = () => { index.scrollTop = 0; renderIndex(); };
+  search.addEventListener('input', filterRecipes);
+  category.addEventListener('change', filterRecipes);
   renderRecipe();
   renderIndex();
   bindRecipeScanner(recipes, openRecipe);
   reader.hidden = false;
+  updateScrollCue();
 }
 
 let expiryTimer;
@@ -1478,7 +1510,7 @@ async function loadRecipes(session, client, email) {
 }
 
 // Increment this identifier together with release.json whenever publishing an update.
-const cookbookBuild = 2026122502;
+const cookbookBuild = 2026122503;
 let checkingCookbookUpdate = false;
 
 function isCookbookAuthCallback(url) {
