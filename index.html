@@ -309,7 +309,7 @@ profile.addEventListener('keydown', event => {
     profile.querySelector('summary').focus();
   }
 });
-function mountCookbook(recipes, session) {
+function mountCookbook(recipes, client) {
 const scales = ['½×', '1×', '2×', '3×'];
 const search = document.querySelector('#search');
 const category = document.querySelector('#category');
@@ -412,7 +412,7 @@ function renderRecipe() {
     const caption = element('figcaption', 'Fictional pilot photo');
     figure.append(caption);
     article.append(figure);
-    showPhoto(figure, session);
+    showPhoto(figure, client);
   }
 }
 
@@ -431,7 +431,7 @@ function showSignedOut(message) {
   signOut.hidden = true;
 }
 
-function mountLegacyCookbook(recipes, session) {
+function mountLegacyCookbook(recipes, client) {
   const search = document.querySelector('#search');
   const category = document.querySelector('#category');
   const index = document.querySelector('#index');
@@ -564,7 +564,7 @@ function mountLegacyCookbook(recipes, session) {
           const figure = element('figure');
           figure.className = 'recipe-photo';
           details.append(figure);
-          showPhoto(figure, session, key, 'Original photograph ' + (index + 1) + ' for ' + recipe.title);
+          showPhoto(figure, client, key, 'Original photograph ' + (index + 1) + ' for ' + recipe.title);
         });
       });
       article.append(details);
@@ -579,12 +579,59 @@ function mountLegacyCookbook(recipes, session) {
   reader.hidden = false;
 }
 
-async function showPhoto(figure, session, key = 'apple-oats', alt = 'Bowl of oatmeal topped with diced apple and cinnamon') {
+let expiryTimer;
+let expiresAt;
+let endingSession = false;
+
+async function endExpiredSession(client) {
+  if (endingSession) return;
+  endingSession = true;
+  clearTimeout(expiryTimer);
+  reader.hidden = true;
+  reader.querySelector('#index').replaceChildren();
+  reader.querySelector('#recipe').replaceChildren();
+  profile.open = false;
+  profile.hidden = true;
+  account.hidden = false;
+  account.querySelector('article').append(signOut);
+  showSignedOut('Your cookbook session expired. Sign in with Google to continue.');
   try {
+    const { error } = await client.auth.signOut({ scope: 'local' });
+    if (error) signOut.hidden = false;
+  } catch {
+    signOut.hidden = false;
+  }
+}
+
+function setSessionDeadline(response, client) {
+  const raw = response.headers.get('X-Cookbook-Session-Remaining');
+  if (raw === null) return;
+  const seconds = Number(raw);
+  if (!Number.isFinite(seconds) || seconds < 0 || seconds > 86400) return;
+  expiresAt = Date.now() + seconds * 1000;
+  clearTimeout(expiryTimer);
+  expiryTimer = setTimeout(() => endExpiredSession(client), seconds * 1000);
+}
+
+async function showPhoto(figure, client, key = 'apple-oats', alt = 'Bowl of oatmeal topped with diced apple and cinnamon') {
+  try {
+    if (expiresAt !== undefined && Date.now() >= expiresAt) {
+      await endExpiredSession(client);
+      return;
+    }
+    const { data: { session } } = await client.auth.getSession();
+    if (!session) {
+      await endExpiredSession(client);
+      return;
+    }
     const response = await fetch(projectUrl + '/functions/v1/cookbook?photo=' + encodeURIComponent(key), {
       headers: { Authorization: 'Bearer ' + session.access_token, apikey: publishableKey },
       cache: 'no-store',
     });
+    if (response.status === 401) {
+      await endExpiredSession(client);
+      return;
+    }
     if (!response.ok || response.headers.get('content-type') !== 'image/jpeg') {
       throw Error('Photo unavailable');
     }
@@ -611,6 +658,10 @@ async function loadRecipes(session, client, email) {
     headers: { Authorization: 'Bearer ' + session.access_token, apikey: publishableKey },
     cache: 'no-store',
   });
+  if (response.status === 401) {
+    await endExpiredSession(client);
+    return;
+  }
   if (response.status === 403) {
     const message = 'Access denied. Sign in with an approved family Google account.';
     const { error } = await client.auth.signOut({ scope: 'local' });
@@ -631,13 +682,14 @@ async function loadRecipes(session, client, email) {
     return;
   }
   if (result.format === 'family-cookbook-legacy-v1') {
-    mountLegacyCookbook(result.recipes, session);
+    mountLegacyCookbook(result.recipes, client);
     status.textContent = 'Signed in. Showing the family cookbook.';
   } else {
-    mountCookbook(result.recipes, session);
+    mountCookbook(result.recipes, client);
     status.textContent = 'Signed in. Showing fictional pilot recipes.';
   }
   showProfile(email);
+  setSessionDeadline(response, client);
 }
 
 const callback = new URL(location.href);
@@ -650,6 +702,11 @@ try {
     auth: { flowType: 'pkce', storageKey: 'family-cookbook-pilot-auth' },
   });
 
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && expiresAt !== undefined && Date.now() >= expiresAt) {
+      endExpiredSession(client);
+    }
+  });
   const { data, error } = await client.auth.getUser();
   if (callbackError) history.replaceState(null, '', returnUrl);
   if (data?.user && !error) {
