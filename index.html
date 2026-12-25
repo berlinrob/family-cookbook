@@ -271,6 +271,35 @@ article td, article th { padding: .25rem .5rem; border-bottom: 1px solid var(--l
 }
 .toolbar .print-feedback { flex-basis: 100%; }
 .toolbar .print-feedback:empty { display: none; }
+.recipe-search { display: flex; gap: .4rem; align-items: stretch; }
+.recipe-search input { flex: 1; min-width: 0; }
+.recipe-search button { display: grid; flex: 0 0 44px; place-items: center; padding: 0; }
+.scan-icon {
+  width: 21px;
+  height: 21px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 3px;
+}
+.scan-icon i { border: 2px solid currentColor; position: relative; }
+.scan-icon i::after { content: ""; position: absolute; inset: 1px; background: currentColor; }
+.scan-icon i:last-child { border: 0; background: conic-gradient(currentColor 0 25%, transparent 25% 50%, currentColor 50% 75%, transparent 75%); }
+.scan-icon i:last-child::after { display: none; }
+#recipe-scanner {
+  box-sizing: border-box;
+  width: min(28rem, calc(100% - 1rem));
+  max-height: calc(100% - 1rem);
+  border: 2px double var(--gold);
+  border-radius: .8rem;
+  background: var(--paper);
+  color: var(--ink);
+  padding: clamp(.9rem, 4vw, 1.5rem);
+}
+#recipe-scanner::backdrop { background: #142a22b3; }
+#recipe-scanner h2 { margin: 0 0 .65rem; }
+#recipe-scanner p { margin: .65rem 0; }
+#scanner-video { display: block; width: 100%; max-height: 55vh; object-fit: contain; background: #203d34; border-radius: .35rem; }
+@media print { #recipe-scanner { display: none !important; } }
 </style>
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 </head>
@@ -292,7 +321,12 @@ article td, article th { padding: .25rem .5rem; border-bottom: 1px solid var(--l
 <main id="reader" hidden>
   <aside aria-label="Recipe index">
     <label for="search">Find a recipe</label>
-    <input id="search" type="search">
+    <div class="recipe-search">
+      <input id="search" type="search">
+      <button id="scan-recipe" type="button" aria-label="Scan recipe QR code" title="Scan recipe QR code" hidden>
+        <span class="scan-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      </button>
+    </div>
     <label for="category">Category</label>
     <select id="category"><option value="">All categories</option></select>
     <p id="count" aria-live="polite"></p>
@@ -300,6 +334,12 @@ article td, article th { padding: .25rem .5rem; border-bottom: 1px solid var(--l
   </aside>
   <article id="recipe" aria-labelledby="recipe-title"></article>
 </main>
+<dialog id="recipe-scanner" aria-labelledby="scanner-title">
+  <h2 id="scanner-title">Scan a recipe</h2>
+  <video id="scanner-video" muted playsinline hidden></video>
+  <p id="scanner-status" role="status"></p>
+  <button id="close-scanner" type="button">Close scanner</button>
+</dialog>
 <script type="module">
 const projectUrl = 'https://uolwhkglelboetvvbxbc.supabase.co';
 const publishableKey = 'sb_publishable_eWAm7STSiho2CqdhlRlEJg_M0xDq-TX';
@@ -668,6 +708,137 @@ function bindRecipePrint(button, article) {
   };
 }
 
+let qrDecoderPromise;
+
+function loadQrDecoder() {
+  qrDecoderPromise ??= new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = './jsqr-1.4.0.js';
+    script.onload = () => typeof window.jsQR === 'function' ?
+      resolve(window.jsQR) : reject(Error('QR scanner unavailable'));
+    script.onerror = () => reject(Error('QR scanner unavailable'));
+    document.head.append(script);
+  }).catch(error => {
+    qrDecoderPromise = undefined;
+    throw error;
+  });
+  return qrDecoderPromise;
+}
+
+function scannedRecipeId(value) {
+  try {
+    const url = new URL(value);
+    const cookbook = new URL(returnUrl);
+    if (url.origin !== cookbook.origin || url.pathname !== cookbook.pathname) return null;
+    const match = /^#recipe-([1-9][0-9]*)$/.exec(url.hash);
+    return match ? Number(match[1]) : null;
+  } catch {
+    return null;
+  }
+}
+
+function bindRecipeScanner(recipes, openRecipe) {
+  const button = document.querySelector('#scan-recipe');
+  const dialog = document.querySelector('#recipe-scanner');
+  const feedback = document.querySelector('#scanner-status');
+  const video = document.querySelector('#scanner-video');
+  const close = document.querySelector('#close-scanner');
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!dialog.showModal || !navigator.mediaDevices?.getUserMedia || !context) return;
+
+  let stream;
+  let frame;
+  let generation = 0;
+  let nextScan = 0;
+
+  function stop() {
+    generation++;
+    cancelAnimationFrame(frame);
+    for (const track of stream?.getTracks() ?? []) track.stop();
+    stream = undefined;
+    video.srcObject = null;
+    video.hidden = true;
+  }
+
+  function dismiss() {
+    stop();
+    if (dialog.open) dialog.close();
+  }
+
+  function scan(decode, run, time) {
+    if (run !== generation || !dialog.open) return;
+    if (time >= nextScan && video.readyState >= 2 && video.videoWidth && video.videoHeight) {
+      nextScan = time + 125;
+      const scale = Math.min(1, 720 / Math.max(video.videoWidth, video.videoHeight));
+      const width = Math.round(video.videoWidth * scale);
+      const height = Math.round(video.videoHeight * scale);
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+      context.drawImage(video, 0, 0, width, height);
+      const image = context.getImageData(0, 0, width, height);
+      const result = decode(image.data, width, height, { inversionAttempts: 'dontInvert' });
+      if (result?.data) {
+        const id = scannedRecipeId(result.data);
+        const recipe = recipes.find(entry => entry.id === id);
+        if (recipe) {
+          dismiss();
+          openRecipe(recipe);
+          return;
+        }
+        const message = id === null ? 'That QR code does not link to a cookbook recipe.' :
+          'That recipe is not available. Try another code.';
+        if (feedback.textContent !== message) feedback.textContent = message;
+      }
+    }
+    frame = requestAnimationFrame(time => scan(decode, run, time));
+  }
+
+  button.onclick = async () => {
+    if (dialog.open) return;
+    const run = ++generation;
+    feedback.textContent = 'Starting the camera…';
+    dialog.showModal();
+    try {
+      const camera = await navigator.mediaDevices.getUserMedia({
+        audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } },
+      });
+      if (run !== generation || !dialog.open || document.hidden) {
+        camera.getTracks().forEach(track => track.stop());
+        if (run === generation) dismiss();
+        return;
+      }
+      stream = camera;
+      const decode = await loadQrDecoder();
+      if (run !== generation || !dialog.open) return;
+      video.srcObject = stream;
+      video.hidden = false;
+      await video.play();
+      if (run !== generation || !dialog.open) return;
+      nextScan = 0;
+      feedback.textContent = 'Point your camera at a printed recipe QR code.';
+      frame = requestAnimationFrame(time => scan(decode, run, time));
+    } catch (error) {
+      if (run !== generation) return;
+      stop();
+      feedback.textContent = error.name === 'NotAllowedError' ?
+        'Camera access was denied. Allow it for Cookbook and try again.' :
+        'The camera could not start. You can still use Find a recipe.';
+    }
+  };
+  close.onclick = dismiss;
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    dismiss();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && stream) dismiss();
+  });
+  window.addEventListener('pagehide', dismiss);
+  document.addEventListener('cookbook-session-ended', dismiss);
+  button.hidden = false;
+}
+
 function mountLegacyCookbook(recipes, client) {
   const search = document.querySelector('#search');
   const category = document.querySelector('#category');
@@ -724,6 +895,15 @@ function mountLegacyCookbook(recipes, client) {
     return body;
   }
 
+  function openRecipe(recipe) {
+    current = recipe;
+    history.replaceState(null, '', '#recipe-' + recipe.id);
+    renderRecipe();
+    renderIndex();
+    article.querySelector('h2').focus({ preventScroll: true });
+    if (matchMedia('(max-width: 48rem)').matches) article.scrollIntoView({ block: 'start' });
+  }
+
   function renderIndex() {
     const query = normalize(search.value.trim());
     const matches = recipes.filter(recipe =>
@@ -733,14 +913,7 @@ function mountLegacyCookbook(recipes, client) {
     index.replaceChildren(...matches.map(recipe => {
       const button = element('button', recipe.title);
       button.setAttribute('aria-current', String(recipe === current));
-      button.onclick = () => {
-        current = recipe;
-        history.replaceState(null, '', '#recipe-' + recipe.id);
-        renderRecipe();
-        renderIndex();
-        article.querySelector('h2').focus({ preventScroll: true });
-        if (matchMedia('(max-width: 48rem)').matches) article.scrollIntoView({ block: 'start' });
-      };
+      button.onclick = () => openRecipe(recipe);
       return button;
     }));
   }
@@ -814,6 +987,7 @@ function mountLegacyCookbook(recipes, client) {
   category.addEventListener('change', renderIndex);
   renderRecipe();
   renderIndex();
+  bindRecipeScanner(recipes, openRecipe);
   reader.hidden = false;
 }
 
@@ -824,6 +998,7 @@ let endingSession = false;
 async function endExpiredSession(client) {
   if (endingSession) return;
   endingSession = true;
+  document.dispatchEvent(new Event('cookbook-session-ended'));
   clearTimeout(expiryTimer);
   reader.hidden = true;
   reader.querySelector('#index').replaceChildren();
