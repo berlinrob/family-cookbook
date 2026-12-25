@@ -269,6 +269,8 @@ article td, article th { padding: .25rem .5rem; border-bottom: 1px solid var(--l
   }
   .print-recipe-qr img { display: block; width: .95in; height: .95in; }
 }
+.toolbar .print-feedback { flex-basis: 100%; }
+.toolbar .print-feedback:empty { display: none; }
 </style>
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 </head>
@@ -485,6 +487,187 @@ function showSignedOut(message) {
   signOut.hidden = true;
 }
 
+const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let pdfLibrary;
+
+function preparePhonePrinting() {
+  pdfLibrary ??= new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = './jspdf-4.2.1.min.js';
+    script.onload = () => window.jspdf?.jsPDF ? resolve(window.jspdf.jsPDF) : reject(Error('PDF unavailable'));
+    script.onerror = () => reject(Error('PDF unavailable'));
+    document.head.append(script);
+  }).catch(error => {
+    pdfLibrary = undefined;
+    throw error;
+  });
+  return pdfLibrary;
+}
+
+function recipePrintBlocks(body) {
+  const blocks = [];
+  for (const node of body.children) {
+    if (node.matches('ul, ol')) {
+      Array.from(node.children).forEach((item, index) => {
+        const prefix = node.matches('ol') ? (index + 1) + '. ' : '• ';
+        blocks.push({ text: prefix + item.innerText.trim(), indent: 11, after: 2 });
+      });
+    } else if (node.matches('table')) {
+      for (const row of node.rows) {
+        blocks.push({ text: Array.from(row.cells, cell => cell.innerText.trim()).join('  |  '), indent: 0, after: 3 });
+      }
+    } else {
+      blocks.push({
+        text: node.innerText.trim(), heading: node.matches('h3, h4'), indent: 0, after: 6,
+      });
+    }
+  }
+  return blocks;
+}
+
+function makeRecipePdf(PDF, article) {
+  const title = article.querySelector('h2').textContent;
+  const category = article.querySelector('.eyebrow').textContent;
+  const body = article.querySelector('.recipe-copy');
+  const qr = article.querySelector('.print-recipe-qr img');
+  const pdf = new PDF({ unit: 'pt', format: 'letter', compress: true });
+  const width = 612, height = 792, margin = 42, scale = 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  ctx.textBaseline = 'top';
+  let y = margin;
+  let page = 1;
+
+  function begin() {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = '#203d34';
+    y = margin;
+  }
+
+  function finish() {
+    ctx.fillStyle = '#203d34';
+    ctx.font = '9px Georgia, serif';
+    ctx.fillText('Family Cookbook', margin, height - 26);
+    ctx.textAlign = 'right';
+    ctx.fillText(String(page), width - margin, height - 26);
+    ctx.textAlign = 'left';
+    pdf.addImage(canvas.toDataURL('image/jpeg', .94), 'JPEG', 0, 0, width, height);
+    if (page === 1 && qr) {
+      pdf.addImage(qr.src, 'PNG', width - margin - 70, margin, 70, 70);
+    }
+  }
+
+  function wrap(text, maxWidth) {
+    const lines = [];
+    for (const paragraph of text.split(/\n+/)) {
+      let line = '';
+      for (const word of paragraph.trim().split(/\s+/)) {
+        const joined = line ? line + ' ' + word : word;
+        if (line && ctx.measureText(joined).width > maxWidth) {
+          lines.push(line);
+          line = word;
+        } else {
+          line = joined;
+        }
+      }
+      if (line) lines.push(line);
+    }
+    return lines;
+  }
+
+  begin();
+  ctx.font = 'bold 10px Georgia, serif';
+  ctx.fillText(category, margin, y);
+  y += 17;
+  ctx.font = 'bold 25px Georgia, serif';
+  for (const line of wrap(title, width - 2 * margin - (qr ? 88 : 0))) {
+    ctx.fillText(line, margin, y);
+    y += 29;
+  }
+  y = Math.max(y + 10, margin + (qr ? 83 : 0));
+  for (const block of recipePrintBlocks(body)) {
+    const font = block.heading ? 'bold 14px Georgia, serif' : '11.5px Georgia, serif';
+    const lineHeight = block.heading ? 18 : 15;
+    const limit = height - margin;
+    if (block.heading && y + lineHeight + 20 > limit) {
+      finish();
+      page++;
+      pdf.addPage();
+      begin();
+    }
+    ctx.font = font;
+    const lines = wrap(block.text, width - 2 * margin - block.indent);
+    for (const line of lines) {
+      if (y + lineHeight > limit) {
+        finish();
+        page++;
+        pdf.addPage();
+        begin();
+        ctx.font = font;
+      }
+      ctx.fillText(line, margin + block.indent, y);
+      y += lineHeight;
+    }
+    y += block.after;
+  }
+  finish();
+  const name = title.replace(/[\\/:*?"<>|]/g, '').trim() || 'Family Cookbook recipe';
+  return new File([pdf.output('blob')], name + '.pdf', { type: 'application/pdf' });
+}
+
+function bindRecipePrint(button, article) {
+  if (!appleMobile) {
+    button.onclick = () => window.print();
+    return;
+  }
+  preparePhonePrinting().catch(() => {});
+  let file;
+  let preparation;
+  const feedback = document.createElement('span');
+  feedback.className = 'print-feedback';
+  feedback.setAttribute('role', 'status');
+  button.after(feedback);
+  button.onclick = async () => {
+    if (expiresAt !== undefined && Date.now() >= expiresAt) {
+      feedback.textContent = 'Your session expired. Reopen the cookbook and sign in again.';
+      return;
+    }
+    if (!file && !preparation) {
+      feedback.textContent = 'Preparing the recipe…';
+      preparation = preparePhonePrinting().then(PDF => makeRecipePdf(PDF, article));
+    }
+    try {
+      file ??= await preparation;
+      if (!article.contains(button)) return;
+      if (navigator.canShare?.({ files: [file] })) {
+        feedback.textContent = '';
+        await navigator.share({ files: [file] });
+      } else {
+        const download = document.createElement('a');
+        const url = URL.createObjectURL(file);
+        download.href = url;
+        download.download = file.name;
+        download.click();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        feedback.textContent = 'Open the saved PDF and choose Print from Share.';
+      }
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      if (error.name === 'NotAllowedError' && file) {
+        feedback.textContent = 'Tap Print recipe again to open the print options.';
+      } else {
+        preparation = undefined;
+        feedback.textContent = 'The print file could not open. Please try again.';
+      }
+    }
+  };
+}
+
 function mountLegacyCookbook(recipes, client) {
   const search = document.querySelector('#search');
   const category = document.querySelector('#category');
@@ -565,6 +748,7 @@ function mountLegacyCookbook(recipes, client) {
   function renderRecipe() {
     const recipe = current;
     const body = recipeBody(recipe);
+    body.className = 'recipe-copy';
     const title = element('h2', recipe.title);
     title.id = 'recipe-title';
     title.tabIndex = -1;
@@ -605,8 +789,8 @@ function mountLegacyCookbook(recipes, client) {
       }
     };
     const print = element('button', 'Print recipe');
-    print.onclick = () => window.print();
     toolbar.append(...buttons, reset, print);
+    bindRecipePrint(print, article);
     article.replaceChildren(label, recipePrintTitle(title, recipe.id), toolbar, body);
     if (recipe.photos.length) {
       const details = element('details');
