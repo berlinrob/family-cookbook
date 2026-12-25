@@ -300,11 +300,106 @@ article td, article th { padding: .25rem .5rem; border-bottom: 1px solid var(--l
 #recipe-scanner p { margin: .65rem 0; }
 #scanner-video { display: block; width: 100%; max-height: 55vh; object-fit: contain; background: #203d34; border-radius: .35rem; }
 @media print { #recipe-scanner { display: none !important; } }
+#cookbook-welcome[hidden] { display:none !important; }
+#cookbook-welcome {
+  position:fixed; inset:0; z-index:20; display:grid; place-items:center;
+  background:var(--green); color:var(--paper); padding:clamp(1rem,5vw,3rem);
+  touch-action:none;
+}
+.welcome-card {
+  display:grid; justify-items:center; align-content:center; gap:1rem; text-align:center;
+  width:min(42rem,100%); min-height:min(28rem,76dvh); padding:2rem 1rem;
+  border:3px double var(--gold); border-radius:1rem;
+}
+.welcome-card p { color:inherit; margin:0; font:italic 700 clamp(2.3rem,8vw,4.8rem)/1.1 var(--script); }
+.welcome-card button { color:var(--green); background:var(--paper); }
+.recipe-nav { display:flex; flex-wrap:wrap; gap:.4rem; margin-bottom:.8rem; }
+.recipe-nav button { padding-inline:.7rem; }
+.recipe-quick-facts {
+  display:flex; flex-wrap:wrap; gap:.75rem 1.15rem; margin:.65rem 0 .95rem;
+  padding:.65rem 0; border-block:1px solid var(--gold);
+}
+.recipe-quick-facts div { min-width:4rem; flex:1 1 auto; }
+.recipe-quick-facts dt { font:700 .8rem/1.35 system-ui,sans-serif; }
+.recipe-quick-facts dd { margin:.25rem 0 0; font:600 .98rem/1.4 system-ui,sans-serif; }
+.serving-stepper { display:flex; align-items:center; gap:.15rem; }
+.serving-stepper button { min-width:44px; padding:0; }
+.serving-stepper input { width:2.6rem; min-height:44px; background:#fffdf7; border:1px solid var(--line); color:var(--ink); border-radius:.35rem; font:inherit; text-align:center; appearance:textfield; }
+.serving-stepper input::-webkit-inner-spin-button { appearance:none; }
+.serving-stepper button:disabled { opacity:.45; }
+.serving-feedback { margin:.2rem 0 .75rem; font-size:.87rem; }
+.live-title-row { display:flex; align-items:flex-start; justify-content:space-between; gap:.5rem; }
+.live-title-row h2 { font-size:clamp(1.9rem,4vw,3.6rem); margin-block:.35rem .7rem; min-width:0; }
+.favorite-heart { width:44px; min-width:44px; height:44px; font-size:1.55rem; padding:0; margin-top:.35rem; border-radius:50%; color:var(--red); }
+.favorite-heart[aria-pressed=true] { background:transparent;color:var(--red); }
+.recipe-copy ul.ingredients {
+  padding:.55rem .75rem; background:#eeede8; border:1px solid #ddd9cc; border-radius:.55rem;
+}
+.recipe-copy :is(h3,h4):has(+ ul.ingredients) {
+  background:#eeede8; border:1px solid #ddd9cc; border-bottom:0;
+  border-radius:.55rem .55rem 0 0; padding:.65rem .75rem 0;
+  margin-bottom:0;
+}
+.recipe-copy :is(h3,h4) + ul.ingredients {
+  margin-top:0; border-top:0; border-radius:0 0 .55rem .55rem;
+}
+.recipe-copy .ingredients label { border-bottom:1px solid #ddd9cc; }
+.recipe-copy .ingredients li:last-child label { border-bottom:0; }
+.recipe-copy .nutrition-source { display:none; }
+.recipe-nutrition { border-top:1px solid var(--gold); margin-top:1rem; }
+.recipe-nutrition summary { list-style:none; display:flex; align-items:center; justify-content:space-between; gap:.5rem; cursor:pointer; min-height:44px; padding:.5rem 0; }
+.recipe-nutrition summary::-webkit-details-marker { display:none; }
+.recipe-nutrition summary h3 { margin:0; }
+.recipe-nutrition .nutrition-toggle::before { content:"See more +"; }
+.recipe-nutrition[open] .nutrition-toggle::before { content:"See less −"; }
+.nutrition-panel { padding:.75rem; border-radius:.5rem; background:#f0eade; }
+.nutrition-panel p { margin:.2rem 0 .6rem; }
+.nutrition-panel table { display:table; width:100%; }
+.nutrition-panel th { text-align:left; padding:.35rem .55rem; }
+.nutrition-panel thead th { background:#eae8e4; color:#191919; font-weight:750; }
+.nutrition-panel tbody th { font-weight:500; border-bottom:1px solid var(--line); }
+.nutrition-panel td,.nutrition-panel th:last-child { text-align:right; }
+@media (max-width:480px) {
+  .recipe-quick-facts div { flex-basis:43%; }
+}
+@media print {
+  #cookbook-welcome,.favorite-heart,.recipe-quick-facts,.serving-feedback,.recipe-nutrition { display:none !important; }
+  .live-title-row { display:block; }
+  .recipe-copy .nutrition-source { display:block; }
+  .recipe-copy ul.ingredients,.recipe-copy :is(h3,h4):has(+ ul.ingredients) { background:none; border:0; padding:0; }
+  .recipe-copy .ingredients label { border:0; }
+}
+.cookbook-appbar {
+  position:relative; z-index:4; display:flex; justify-content:flex-end; align-items:center;
+  width:min(75rem,calc(100% - clamp(1rem,4vw,3rem))); margin:.35rem auto 0;
+  padding-inline:.35rem;
+}
+.cookbook-appbar:has(.profile[hidden]) { display:none; }
+.cookbook-appbar .profile { position:relative; top:auto; right:auto; }
+.cookbook-appbar .profile summary { color:var(--paper); }
+.cookbook-appbar .profile summary:hover,.cookbook-appbar .profile[open] summary { background:#39564b; }
+.cookbook-appbar .profile-icon { border-color:var(--paper); }
+.cookbook-appbar .profile-icon::before,.cookbook-appbar .profile-icon::after { background:var(--paper); }
+.cookbook-appbar + .masthead { margin-top:.3rem; }
+.cookbook-appbar .profile-panel { color:var(--green); }
+@media print { .cookbook-appbar { display:none !important; } }
+.recipe-columns { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); gap:1rem; align-items:start; }
+.recipe-columns > section { min-width:0; }
+.recipe-columns > section > :first-child { margin-top:0; }
+@media (max-width:760px) { .recipe-columns { grid-template-columns:minmax(0,1fr); } }
+@media print { .recipe-columns { display:block; } }
 </style>
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 </head>
 <body>
-<header class="masthead">
+<section id="cookbook-welcome" aria-label="Family Cookbook welcome" hidden>
+  <div class="welcome-card">
+    <img src="./cookbook-heart-transparent.png" width="85" height="85" alt="">
+    <p>Family Cookbook</p>
+    <button type="button" aria-label="Open cookbook">↑ Open cookbook</button>
+  </div>
+</section>
+<div class="cookbook-appbar">
   <details class="profile" hidden>
     <summary aria-label="Account"><span class="profile-icon" aria-hidden="true"></span></summary>
     <div class="profile-panel">
@@ -312,6 +407,8 @@ article td, article th { padding: .25rem .5rem; border-bottom: 1px solid var(--l
       <p id="profile-status" role="status" hidden></p>
     </div>
   </details>
+</div>
+<header class="masthead">
   <h1>Family Cookbook</h1>
   <img class="heart" src="./cookbook-heart-transparent.png" width="180" height="180" alt="">
   <div class="flourish" aria-hidden="true"></div>
@@ -320,6 +417,10 @@ article td, article th { padding: .25rem .5rem; border-bottom: 1px solid var(--l
 <main id="account"><article><h2>Family sign-in</h2><p id="status" role="status">Preparing Google sign-in…</p><button id="sign-in" hidden>Continue with Google</button><button id="sign-out" hidden>Sign out</button></article></main>
 <main id="reader" hidden>
   <aside aria-label="Recipe index">
+    <nav class="recipe-nav" aria-label="Cookbook sections">
+      <button type="button" id="show-recipes" aria-pressed="true">Recipes</button>
+      <button type="button" id="show-favorites" aria-pressed="false">Favorites</button>
+    </nav>
     <label for="search">Find a recipe</label>
     <div class="recipe-search">
       <input id="search" type="search">
@@ -548,7 +649,9 @@ function preparePhonePrinting() {
 function recipePrintBlocks(body) {
   const blocks = [];
   for (const node of body.children) {
-    if (node.matches('ul, ol')) {
+    if (node.matches('.recipe-columns')) {
+      for (const column of node.children) blocks.push(...recipePrintBlocks(column));
+    } else if (node.matches('ul, ol')) {
       Array.from(node.children).forEach((item, index) => {
         const prefix = node.matches('ol') ? (index + 1) + '. ' : '• ';
         blocks.push({ text: prefix + item.innerText.trim(), indent: 11, after: 2 });
@@ -559,7 +662,7 @@ function recipePrintBlocks(body) {
       }
     } else {
       blocks.push({
-        text: node.innerText.trim(), heading: node.matches('h3, h4'), indent: 0, after: 6,
+        text: (node.classList.contains('nutrition-source') ? node.textContent : node.innerText).trim(), heading: node.matches('h3, h4'), indent: 0, after: 6,
       });
     }
   }
@@ -839,13 +942,109 @@ function bindRecipeScanner(recipes, openRecipe) {
   button.hidden = false;
 }
 
-function mountLegacyCookbook(recipes, client) {
+function showCookbookWelcome() {
+  const welcome = document.querySelector('#cookbook-welcome');
+  const open = welcome.querySelector('button');
+  if (location.hash || new URL(location.href).searchParams.has('code')) return;
+  let start;
+  const dismiss = () => {
+    clearTimeout(timer);
+    welcome.hidden = true;
+  };
+  welcome.hidden = false;
+  const timer = setTimeout(dismiss, 3000);
+  open.onclick = dismiss;
+  welcome.addEventListener('pointerdown', event => {
+    start = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  });
+  welcome.addEventListener('pointerup', event => {
+    if (!start || event.pointerId !== start.id) return;
+    const rise = start.y - event.clientY;
+    if (rise > 36 && rise > Math.abs(event.clientX - start.x)) dismiss();
+    start = undefined;
+  });
+  welcome.addEventListener('pointercancel', () => { start = undefined; });
+}
+
+function leadingQuantity(text) {
+  const symbols = { '¼':.25, '½':.5, '¾':.75, '⅛':.125, '⅜':.375, '⅝':.625, '⅞':.875, '⅓':1/3, '⅔':2/3, '⅙':1/6, '⅚':5/6 };
+  const match = /^(?:(\d+)\s+)?(\d+\/\d+|[¼½¾⅛⅜⅝⅞⅓⅔⅙⅚]|\d+(?:\.\d+)?)(?=\s|$)(.*)$/u.exec(text.trim());
+  if (!match) return null;
+  const parts = match[2].split('/');
+  const amount = (Number(match[1]) || 0) + (symbols[match[2]] ??
+    (parts.length === 2 ? Number(parts[0]) / Number(parts[1]) : Number(match[2])));
+  return Number.isFinite(amount) ? { amount, suffix: match[3] } : null;
+}
+
+function scaleAuthoredIngredient(values, factor) {
+  const original = values['1'] || '';
+  const presets = { .5: '1/2', 1: '1', 2: '2', 3: '3' };
+  if (Object.hasOwn(presets, factor) && typeof values[presets[factor]] === 'string') {
+    return { text: values[presets[factor]], unscaled: false };
+  }
+  const base = leadingQuantity(original);
+  if (!base || /^\s*(?:to\b|[–—-]|\d)/i.test(base.suffix)) return { text: original, unscaled: true };
+  for (const [multiple, key] of [[.5, '1/2'], [2, '2'], [3, '3']]) {
+    const preset = leadingQuantity(values[key] || '');
+    if (!preset || preset.suffix.trim() !== base.suffix.trim() ||
+      Math.abs(preset.amount - base.amount * multiple) > .001) {
+      return { text: original, unscaled: true };
+    }
+  }
+  const amount = base.amount * factor;
+  const whole = Math.floor(amount);
+  const fractions = [[.125,'⅛'], [.25,'¼'], [1/3,'⅓'], [.375,'⅜'], [.5,'½'], [.625,'⅝'], [2/3,'⅔'], [.75,'¾'], [.875,'⅞']];
+  const fraction = fractions.find(([value]) => Math.abs(amount - whole - value) < .0001);
+  const value = fraction ? (whole ? whole + ' ' : '') + fraction[1] :
+    Number(amount.toFixed(2)).toString();
+  return { text: value + base.suffix, unscaled: false };
+}
+
+function cookbookRecipeMeta(body) {
+  const fields = {};
+  const summary = body.firstElementChild;
+  if (summary?.matches('p')) {
+    for (const label of summary.querySelectorAll('strong')) {
+      if (label.nextSibling?.nodeType !== Node.TEXT_NODE) continue;
+      const name = label.textContent.trim().replace(/:$/, '').toLowerCase();
+      fields[name] = label.nextSibling.textContent.trim().replace(/\.$/, '');
+    }
+  }
+  const servings = fields.servings || fields['estimated servings'];
+  const yieldText = fields.yield || fields['estimated yield'];
+  const exactServings = /^(\d{1,3})(?:\s+(?:side )?servings?)?$/i.exec(servings || '');
+  const exactYield = /^(\d{1,3})\s+(?:muffins?|biscuits?|poppers?|taquitos?|bars?|crepes?|enchiladas?|(?:side )?servings?)(?:\s+\([^)]*\))?$/i.exec(yieldText || '');
+  const nutritionSource = [...body.querySelectorAll('p')].find(p => /^nutrition per serving/i.test(p.querySelector('strong')?.textContent || ''));
+  const nutritionText = nutritionSource ? nutritionSource.textContent.slice(nutritionSource.querySelector('strong').textContent.length).trim() : '';
+  const nutrition = nutritionText.split(';').map(value => {
+    const match = /^(.+?)\s+(\d+(?:\.\d+)?(?:\s*(?:mg|g|mcg|%))?)\.?$/i.exec(value.trim());
+    return match ? [match[1], match[2]] : null;
+  }).filter(Boolean);
+  const calories = fields.calories || nutrition.find(([key]) => /^calories$/i.test(key))?.[1];
+  return {
+    prep: fields.prep || fields['prep time'] || fields['estimated prep'],
+    total: fields.total || fields['estimated total'] || fields['published total'],
+    servings, yieldText, base: Number(exactServings?.[1] || exactYield?.[1]) || null,
+    calories, nutrition, nutritionSource,
+  };
+}
+
+function mountLegacyCookbook(recipes, client, userId) {
   const search = document.querySelector('#search');
   const category = document.querySelector('#category');
   const index = document.querySelector('#index');
   const count = document.querySelector('#count');
   const article = document.querySelector('#recipe');
   const checked = new Set();
+  const favoritesKey = 'family-cookbook-favorites:' + userId;
+  const showRecipes = document.querySelector('#show-recipes');
+  const showFavorites = document.querySelector('#show-favorites');
+  let favorites = new Set();
+  try {
+    const saved = JSON.parse(localStorage.getItem(favoritesKey) || '[]');
+    if (Array.isArray(saved)) favorites = new Set(saved.filter(id => recipes.some(recipe => recipe.id === id)));
+  } catch { /* Favorites remain usable for this visit. */ }
+  let favoritesOnly = false;
   const tags = new Set(['p', 'strong', 'em', 'br', 'h3', 'h4', 'ul', 'ol',
     'li', 'label', 'input', 'span', 'a', 'table', 'tbody', 'thead', 'tr', 'td', 'th']);
   const scales = [['1/2', '½×'], ['1', '1×'], ['2', '2×'], ['3', '3×']];
@@ -907,9 +1106,13 @@ function mountLegacyCookbook(recipes, client) {
   function renderIndex() {
     const query = normalize(search.value.trim());
     const matches = recipes.filter(recipe =>
+      (!favoritesOnly || favorites.has(recipe.id)) &&
       (!category.value || recipe.category === category.value) &&
       normalize(recipe.title + ' ' + recipe.search).includes(query));
-    count.textContent = matches.length + ' of ' + recipes.length + ' recipes';
+    count.textContent = favoritesOnly ?
+      (matches.length ? matches.length + (matches.length === 1 ? ' favorite' : ' favorites') :
+        (favorites.size ? 'No favorites match your search.' : 'Tap a recipe’s heart to add it here.')) :
+      matches.length + ' of ' + recipes.length + ' recipes';
     index.replaceChildren(...matches.map(recipe => {
       const button = element('button', recipe.title);
       button.setAttribute('aria-current', String(recipe === current));
@@ -929,22 +1132,83 @@ function mountLegacyCookbook(recipes, client) {
     label.className = 'eyebrow';
     const toolbar = element('div');
     toolbar.className = 'toolbar';
-    toolbar.append(element('span', 'Ingredient quantities'));
+    const meta = cookbookRecipeMeta(body);
+    const facts = element('dl');
+    facts.className = 'recipe-quick-facts';
+    function fact(name, value) {
+      if (!value) return;
+      const group = element('div');
+      const detail = element('dd');
+      if (typeof value === 'string') detail.textContent = value;
+      else detail.append(value);
+      group.append(element('dt', name), detail);
+      facts.append(group);
+    }
+    fact('Prep time', meta.prep);
+    fact('Total time', meta.total);
+    fact('Ingredients', String(recipe.count));
     const quantities = Array.from(body.querySelectorAll('.quantity[data-scales]'), node => {
       try { return { node, values: JSON.parse(node.dataset.scales) }; }
-      catch { return { node, values: {} }; }
+      catch { return { node, values: { '1': node.textContent } }; }
     });
-    const buttons = scales.map(([key, text]) => {
-      const button = element('button', text);
-      button.setAttribute('aria-pressed', String(key === '1'));
-      button.onclick = () => {
-        buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-        for (const { node, values } of quantities) {
-          if (typeof values[key] === 'string') node.textContent = values[key];
-        }
-      };
-      return button;
-    });
+    const stepper = element('span');
+    stepper.className = 'serving-stepper';
+    const feedback = element('p');
+    feedback.className = 'serving-feedback';
+    feedback.setAttribute('role', 'status');
+    feedback.hidden = true;
+    const minus = element('button', '−');
+    const plus = element('button', '+');
+    const units = meta.base ? 'servings' : 'batch size';
+    minus.setAttribute('aria-label', 'Decrease ' + units);
+    plus.setAttribute('aria-label', 'Increase ' + units);
+    let scaleIndex = 1;
+    let servingCount = meta.base;
+    const value = element(meta.base ? 'input' : 'span');
+    if (meta.base) {
+      value.type = 'number';
+      value.min = '1';
+      value.max = String(Math.max(96, meta.base * 3));
+      value.step = '1';
+      value.setAttribute('aria-label', 'Servings');
+    }
+    function updateBatch() {
+      const selected = scales[scaleIndex];
+      const factor = meta.base ? servingCount / meta.base : (selected[0] === '1/2' ? .5 : Number(selected[0]));
+      let unscaled = false;
+      for (const { node, values } of quantities) {
+        const result = scaleAuthoredIngredient(values, factor);
+        node.textContent = result.text || node.textContent;
+        unscaled ||= result.unscaled;
+      }
+      if (meta.base) value.value = String(servingCount);
+      else value.textContent = selected[1];
+      minus.disabled = meta.base ? servingCount === 1 : scaleIndex === 0;
+      plus.disabled = meta.base ? servingCount >= Number(value.max) : scaleIndex === scales.length - 1;
+      feedback.hidden = factor === 1;
+      feedback.textContent = unscaled ? 'Some amounts stay as written. Check the original quantities and directions before cooking.' :
+        'Ingredient amounts are adjusted. Check pan size, timing and directions for the new batch.';
+    }
+    function changeServings(count) {
+      servingCount = Math.max(1, Math.min(Number(value.max), Math.round(count)));
+      updateBatch();
+    }
+    minus.onclick = () => { if (meta.base) changeServings(servingCount - 1); else { scaleIndex--; updateBatch(); } };
+    plus.onclick = () => { if (meta.base) changeServings(servingCount + 1); else { scaleIndex++; updateBatch(); } };
+    if (meta.base) {
+      value.onchange = () => changeServings(Number.isFinite(value.valueAsNumber) ? value.valueAsNumber : servingCount);
+      value.onkeydown = event => { if (event.key === 'Enter') value.blur(); };
+    } else {
+      fact(meta.servings ? 'Original servings' : 'Original yield', meta.servings || meta.yieldText);
+    }
+    stepper.append(minus, value, plus);
+    if (quantities.length) {
+      fact(meta.base ? 'Servings' : 'Batch size', stepper);
+      updateBatch();
+    } else {
+      fact(meta.servings ? 'Servings' : 'Yield', meta.servings || meta.yieldText);
+    }
+    fact('Calories per serving', meta.calories);
     const checks = body.querySelectorAll('input[data-check]');
     for (const input of checks) {
       const key = recipe.id + ':' + input.dataset.check;
@@ -962,9 +1226,76 @@ function mountLegacyCookbook(recipes, client) {
       }
     };
     const print = element('button', 'Print recipe');
-    toolbar.append(...buttons, reset, print);
+    toolbar.append(reset, print);
     bindRecipePrint(print, article);
-    article.replaceChildren(label, recipePrintTitle(title, recipe.id), toolbar, body);
+    const titleRow = element('div');
+    titleRow.className = 'live-title-row';
+    const favorite = element('button');
+    favorite.className = 'favorite-heart';
+    function showFavorite() {
+      const saved = favorites.has(recipe.id);
+      favorite.textContent = saved ? '♥' : '♡';
+      favorite.setAttribute('aria-pressed', String(saved));
+      favorite.setAttribute('aria-label', saved ? 'Remove from favorites' : 'Add to favorites');
+    }
+    favorite.onclick = () => {
+      if (favorites.has(recipe.id)) favorites.delete(recipe.id);
+      else favorites.add(recipe.id);
+      try { localStorage.setItem(favoritesKey, JSON.stringify([...favorites])); }
+      catch { /* Favorites remain usable for this visit. */ }
+      showFavorite();
+      renderIndex();
+    };
+    showFavorite();
+    titleRow.append(recipePrintTitle(title, recipe.id), favorite);
+    // Recipes with a simple ingredient/instruction pair share a two-column desktop row.
+    const nodes = Array.from(body.children);
+    const ingredientsAt = nodes.findIndex(node => node.matches('h3, h4') && /^ingredients$/i.test(node.textContent.trim()));
+    const headings = nodes.slice(ingredientsAt, ingredientsAt + 4);
+    if (ingredientsAt >= 0 && headings[1]?.matches('ul.ingredients') &&
+      headings[2]?.matches('h3, h4') && /^(instructions|directions)$/i.test(headings[2].textContent.trim()) &&
+      headings[3]?.matches('ol')) {
+      const columns = element('div');
+      columns.className = 'recipe-columns';
+      const ingredients = element('section');
+      const directions = element('section');
+      headings[0].before(columns);
+      ingredients.append(headings[0], headings[1]);
+      directions.append(headings[2], headings[3]);
+      columns.append(ingredients, directions);
+    }
+    article.replaceChildren(label, titleRow, facts, feedback, toolbar, body);
+    if (meta.nutrition.length || meta.calories) {
+      const nutrition = element('details');
+      nutrition.className = 'recipe-nutrition';
+      const summary = element('summary');
+      const toggle = element('span');
+      toggle.className = 'nutrition-toggle';
+      toggle.setAttribute('aria-hidden', 'true');
+      summary.append(element('h3', 'Nutrition facts'), toggle);
+      const panel = element('div');
+      panel.className = 'nutrition-panel';
+      panel.append(element('p', 'Per serving · From the original recipe'));
+      const table = element('table');
+      table.setAttribute('aria-label', 'Nutrition per serving');
+      const head = table.createTHead().insertRow();
+      for (const name of ['Nutrient', 'Amount']) {
+        const cell = element('th', name);
+        cell.scope = 'col';
+        head.append(cell);
+      }
+      const rows = table.createTBody();
+      for (const [name, amount] of meta.nutrition.length ? meta.nutrition : [['Calories', meta.calories]]) {
+        const row = rows.insertRow();
+        const cell = element('th', name[0].toUpperCase() + name.slice(1));
+        cell.scope = 'row';
+        row.append(cell, element('td', amount));
+      }
+      panel.append(table);
+      nutrition.append(summary, panel);
+      article.append(nutrition);
+      if (meta.nutritionSource) meta.nutritionSource.classList.add('nutrition-source');
+    }
     if (recipe.photos.length) {
       const details = element('details');
       details.className = 'original-photos';
@@ -983,6 +1314,16 @@ function mountLegacyCookbook(recipes, client) {
   }
 
   [...new Set(recipes.map(recipe => recipe.category))].sort().forEach(name => category.append(new Option(name, name)));
+  function setFavoritesOnly(on) {
+    favoritesOnly = on;
+    search.value = '';
+    category.value = '';
+    showRecipes.setAttribute('aria-pressed', String(!on));
+    showFavorites.setAttribute('aria-pressed', String(on));
+    renderIndex();
+  }
+  showRecipes.onclick = () => setFavoritesOnly(false);
+  showFavorites.onclick = () => setFavoritesOnly(true);
   search.addEventListener('input', renderIndex);
   category.addEventListener('change', renderIndex);
   renderRecipe();
@@ -1091,11 +1432,11 @@ async function loadRecipes(session, client, email) {
   }
   const result = await response.json();
   if (!Array.isArray(result.recipes) || result.recipes.length === 0) {
-    status.textContent = 'No pilot recipes are available.';
+    status.textContent = 'No recipes are available.';
     return;
   }
   if (result.format === 'family-cookbook-legacy-v1') {
-    mountLegacyCookbook(result.recipes, client);
+    mountLegacyCookbook(result.recipes, client, session.user.id);
     status.textContent = 'Signed in. Showing the family cookbook.';
   } else {
     mountCookbook(result.recipes, client);
@@ -1104,6 +1445,8 @@ async function loadRecipes(session, client, email) {
   showProfile(email);
   setSessionDeadline(response, client);
 }
+
+showCookbookWelcome();
 
 const callback = new URL(location.href);
 const callbackError = callback.searchParams.has('error') ||
