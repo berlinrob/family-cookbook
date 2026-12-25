@@ -188,11 +188,68 @@ article td, article th { padding: .25rem .5rem; border-bottom: 1px solid var(--l
   #reader .ingredients label { min-height: 0; padding-block: 0; }
 }
 
+.profile {
+  position: absolute;
+  z-index: 2;
+  top: .55rem;
+  right: .6rem;
+  font: .95rem/1.4 system-ui, sans-serif;
+  text-align: left;
+}
+.profile summary {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+  border-radius: 50%;
+  list-style: none;
+}
+.profile summary::-webkit-details-marker { display: none; }
+.profile summary:hover, .profile[open] summary { background: #eadfc7; }
+.profile-icon {
+  position: relative;
+  display: block;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 1.5px solid var(--green);
+  border-radius: 50%;
+}
+.profile-icon::before, .profile-icon::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--green);
+}
+.profile-icon::before { width: .41rem; height: .41rem; top: .24rem; border-radius: 50%; }
+.profile-icon::after { width: .84rem; height: .43rem; bottom: .21rem; border-radius: 1rem 1rem .4rem .4rem; }
+.profile-panel {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  width: min(17rem, 75vw);
+  padding: .8rem .9rem;
+  border: 1px solid var(--gold);
+  border-radius: .5rem;
+  background: #fffaf0;
+  box-shadow: 0 5px 20px #203d3429;
+}
+.profile-panel p { margin: 0 0 .5rem; overflow-wrap: anywhere; }
+.masthead:has(.profile:not([hidden]))::after { display: none; }
+.masthead:has(.profile:not([hidden])) .kicker { padding-inline: 2.25rem; }
 </style>
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 </head>
 <body>
 <header class="masthead">
+  <details class="profile" hidden>
+    <summary aria-label="Account"><span class="profile-icon" aria-hidden="true"></span></summary>
+    <div class="profile-panel">
+      <p><strong>Signed in as</strong><br><span id="profile-email"></span></p>
+      <p id="profile-status" role="status" hidden></p>
+    </div>
+  </details>
   <p class="kicker">From our family kitchen</p>
   <h1>Family Cookbook</h1>
   <img class="heart" src="./apple-touch-icon.png" width="180" height="180" alt="">
@@ -219,6 +276,27 @@ const status = document.querySelector('#status');
 const signIn = document.querySelector('#sign-in');
 const signOut = document.querySelector('#sign-out');
 const reader = document.querySelector('#reader');
+const account = document.querySelector('#account');
+const profile = document.querySelector('.profile');
+const profilePanel = profile.querySelector('.profile-panel');
+const profileStatus = document.querySelector('#profile-status');
+
+function showProfile(email) {
+  document.querySelector('#profile-email').textContent = email || 'Google account';
+  profilePanel.append(signOut);
+  profile.hidden = false;
+  account.hidden = true;
+}
+
+document.addEventListener('click', event => {
+  if (profile.open && !profile.contains(event.target)) profile.open = false;
+});
+profile.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    profile.open = false;
+    profile.querySelector('summary').focus();
+  }
+});
 function mountCookbook(recipes, session) {
 const scales = ['½×', '1×', '2×', '3×'];
 const search = document.querySelector('#search');
@@ -516,7 +594,7 @@ async function showPhoto(figure, session, key = 'apple-oats', alt = 'Bowl of oat
   }
 }
 
-async function loadRecipes(session, client) {
+async function loadRecipes(session, client, email) {
   const response = await fetch(projectUrl + '/functions/v1/cookbook', {
     headers: { Authorization: 'Bearer ' + session.access_token, apikey: publishableKey },
     cache: 'no-store',
@@ -547,6 +625,7 @@ async function loadRecipes(session, client) {
     mountCookbook(result.recipes, session);
     status.textContent = 'Signed in. Showing fictional pilot recipes.';
   }
+  showProfile(email);
 }
 
 const callback = new URL(location.href);
@@ -566,12 +645,12 @@ try {
     status.textContent = 'Loading the private cookbook…';
     const { data: { session } } = await client.auth.getSession();
     if (session) {
-      try { await loadRecipes(session, client); }
+      try { await loadRecipes(session, client, data.user.email); }
       catch { status.textContent = 'Google sign-in succeeded. Recipes are temporarily unavailable.'; }
     } else showSignedOut('Your session expired. Please sign in again.');
   } else {
     showSignedOut(callbackError ? 'Google sign-in could not be completed. Please try again.' :
-      'Use your Google account to test sign-in.');
+      'Sign in with your approved Google account.');
   }
 
   signIn.onclick = async () => {
@@ -588,8 +667,14 @@ try {
 
   signOut.onclick = async () => {
     const { error } = await client.auth.signOut({ scope: 'local' });
-    if (error) status.textContent = 'Sign-out could not be completed. Please try again.';
-    else location.replace(returnUrl);
+    if (error) {
+      const message = 'Sign-out could not be completed. Please try again.';
+      if (profile.hidden) status.textContent = message;
+      else {
+        profileStatus.textContent = message;
+        profileStatus.hidden = false;
+      }
+    } else location.replace(returnUrl);
   };
 } catch {
   status.textContent = 'Google sign-in could not load. Please reload the page to try again.';
