@@ -396,6 +396,11 @@ article td, article th { padding: .25rem .5rem; border-bottom: 1px solid var(--l
   letter-spacing: .06em;
 }
 @media print { .cookbook-version { display: none; } }
+.welcome-card .welcome-tagline {
+  max-width:30rem;
+  font:italic clamp(.95rem,3vw,1.25rem)/1.4 var(--script);
+  text-wrap:balance;
+}
 </style>
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 </head>
@@ -404,6 +409,7 @@ article td, article th { padding: .25rem .5rem; border-bottom: 1px solid var(--l
   <div class="welcome-card">
     <img src="./cookbook-heart-transparent.png" width="85" height="85" alt="">
     <p>Family Cookbook</p>
+    <p class="welcome-tagline" data-cookbook-tagline>Blessed are those who bring dessert, for they shall be invited back.</p>
     <button type="button" aria-label="Open cookbook">↑ Open cookbook</button>
   </div>
 </section>
@@ -420,7 +426,7 @@ article td, article th { padding: .25rem .5rem; border-bottom: 1px solid var(--l
   <h1>Family Cookbook</h1>
   <img class="heart" src="./cookbook-heart-transparent.png" width="180" height="180" alt="">
   <div class="flourish" aria-hidden="true"></div>
-  <p class="blessing">Blessed are those who bring dessert, for they shall be invited back.</p>
+  <p class="blessing" data-cookbook-tagline>Blessed are those who bring dessert, for they shall be invited back.</p>
 </header>
 <main id="account"><article><h2>Family sign-in</h2><p id="status" role="status">Preparing Google sign-in…</p><button id="sign-in" hidden>Continue with Google</button><button id="sign-out" hidden>Sign out</button></article></main>
 <main id="reader" hidden>
@@ -443,7 +449,7 @@ article td, article th { padding: .25rem .5rem; border-bottom: 1px solid var(--l
   </aside>
   <article id="recipe" aria-labelledby="recipe-title"></article>
 </main>
-<footer class="cookbook-version">V 1.1</footer>
+<footer class="cookbook-version">V 1.2</footer>
 <dialog id="recipe-scanner" aria-labelledby="scanner-title">
   <h2 id="scanner-title">Scan a recipe</h2>
   <video id="scanner-video" muted playsinline hidden></video>
@@ -1454,6 +1460,89 @@ async function loadRecipes(session, client, email) {
   showProfile(email);
   setSessionDeadline(response, client);
 }
+
+const cookbookTaglines = [
+  'I love Jesus, but I cuss a little.',
+  'Blessed are those who bring dessert, for they shall be invited back.',
+  'Jesus broke bread. We buttered it.',
+  'Give us this day our daily bread. Warm, if possible.',
+  'Blessed are the peacemakers. They brought two pies.',
+  'The Lord loves a cheerful giver. Especially one who brings cobbler.',
+  'Using a timer does not mean you lack faith.',
+  'Eat all the pork you can. I don’t think there’ll be meat in heaven.',
+  'Jesus + food = awesome stuff happening.',
+  'I followed my heart, and it led me to the fridge.',
+  'I love you more than biscuits and gravy.',
+  'We call it a secret recipe because nobody wrote it down.',
+  'Come hungry. Leave with a container you have to bring back.',
+  '“I saw that.” — Jesus',
+  'Still a mess, still chosen.',
+  'Coffee gets me started, Jesus keeps me going.',
+  'Jesus, take the whisk.',
+  'If I had to stir it, it’s homemade.',
+  'Leftovers are for quitters.',
+  'I like big Bundts.',
+  'The dishes are looking at me dirty again.',
+  'Bitch, I am the secret ingredient.',
+  'I want buns of steel, but I also want buns of cinnamon.',
+  'Carrot cake should count as a serving of vegetables.',
+  'If you don’t like my cooking, lower your standards.',
+  'I kiss better than I cook.',
+  'I’m not a taco. I can’t make everybody happy.',
+  'Many have eaten here. Few have died.',
+  'The first to complain is next week’s cook.',
+  'I cook with wine. Sometimes I even add it to the food.',
+  'I hate it when I go to the kitchen looking for food and all I find are ingredients.',
+];
+
+const taglineKey = 'family-cookbook-taglines-v1.2';
+let taglineRotation = { remaining: [], last: null };
+let lastTaglineShownAt = 0;
+
+function nextCookbookTagline() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(taglineKey));
+    if (Array.isArray(saved?.remaining) && saved.remaining.every(index =>
+      Number.isInteger(index) && index >= 0 && index < cookbookTaglines.length)) {
+      taglineRotation = saved;
+    }
+  } catch {
+    // This page can still rotate taglines if the browser blocks storage.
+  }
+  let { remaining, last } = taglineRotation;
+  if (!remaining.length) {
+    remaining = cookbookTaglines.map((_, index) => index);
+    for (let end = remaining.length - 1; end > 0; end--) {
+      const index = Math.floor(Math.random() * (end + 1));
+      [remaining[end], remaining[index]] = [remaining[index], remaining[end]];
+    }
+    if (remaining.at(-1) === last) {
+      const index = Math.floor(Math.random() * (remaining.length - 1));
+      [remaining[remaining.length - 1], remaining[index]] = [remaining[index], remaining.at(-1)];
+    }
+  }
+  const next = remaining.pop();
+  taglineRotation = { remaining, last: next };
+  try { localStorage.setItem(taglineKey, JSON.stringify(taglineRotation)); }
+  catch { /* The in-memory rotation still works. */ }
+  return cookbookTaglines[next];
+}
+
+function showCookbookTagline() {
+  const now = Date.now();
+  if (now - lastTaglineShownAt < 750) return;
+  lastTaglineShownAt = now;
+  const tagline = nextCookbookTagline();
+  document.querySelectorAll('[data-cookbook-tagline]').forEach(node => { node.textContent = tagline; });
+}
+
+showCookbookTagline();
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) showCookbookTagline();
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted && !document.hidden) showCookbookTagline();
+});
 
 showCookbookWelcome();
 
