@@ -406,6 +406,18 @@ article td, article th { padding: .25rem .5rem; border-bottom: 1px solid var(--l
   position:absolute; width:1px; height:1px; min-height:0; padding:0; margin:-1px;
   overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0;
 }
+.favorite-nav-heart {
+  display:inline-block;
+  color:var(--red);
+  font-size:1.25em;
+  line-height:1;
+  vertical-align:-.05em;
+}
+#show-favorites[aria-pressed=true] {
+  color:var(--green);
+  background:#eadfc7;
+  border-color:var(--gold);
+}
 </style>
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 </head>
@@ -437,7 +449,7 @@ article td, article th { padding: .25rem .5rem; border-bottom: 1px solid var(--l
   <aside aria-label="Recipe index">
     <nav class="recipe-nav" aria-label="Cookbook sections">
       <button type="button" id="show-recipes" aria-pressed="true">Recipes</button>
-      <button type="button" id="show-favorites" aria-pressed="false">Favorites</button>
+      <button type="button" id="show-favorites" aria-pressed="false"><span class="favorite-nav-heart" aria-hidden="true">♥</span> Favorites</button>
     </nav>
     <label for="search">Find a recipe</label>
     <div class="recipe-search">
