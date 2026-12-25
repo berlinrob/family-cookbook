@@ -238,6 +238,19 @@ article td, article th { padding: .25rem .5rem; border-bottom: 1px solid var(--l
 .profile-panel p { margin: 0 0 .5rem; overflow-wrap: anywhere; }
 .masthead:has(.profile:not([hidden]))::after { display: none; }
 .masthead:has(.profile:not([hidden])) .kicker { padding-inline: 2.25rem; }
+
+.masthead { padding-top: clamp(2.05rem, 4vw, 2.8rem); }
+.masthead::before, .masthead::after {
+  display: block;
+  top: .62rem;
+  width: clamp(1.6rem, 6vw, 3.25rem);
+  height: clamp(1.6rem, 6vw, 3.25rem);
+  background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAG4AAABuCAYAAADGWyb7AAACs0lEQVR42u2dS47DIBBEMeJ42eQyOUQuk03ul1l5M7Jj4/CpgldLKxrZ/VzQ0G0mBIQQQshbr+fts3U9ERptQHsCnAGkLS2EUQfS/fFeADcQJMBlQvgW3JaQAHfBOWvQz4KqAQlwYsMd4BoB6wkKcGbOmnodlzs/lVhn4biK0M5mjYqOW2YDlgNBGV7CXZ5KM81dI2lxTb1LDIW596n0AiRVl+wFrQUwHFe4lNEDmGqCkpQzvCPYLQOp5ujokJY7FzwtwW09+P3xXs5AOxO0K4F12BWRcFyuy17P2ycHeA6I9bcjwIut3HbVZf+BlRpij+Cpw41BeD7Zg/T/+pUg//ICrKNCT7hJwW050Hqk9d/WkOu11slWdHJaq6zUYQ6MPROSkk4rFey9v6M2J0Y3p812T1LgSgWo5oay+iZB5K0+d09H99j6GdKM0JT2QOUdVxtaKUd8+93W7s3ZLbxhqgMlHjY3k7s/3kuJ9gYFR6bZ5rRRCq6RwAGuG7QZX4bYKpA19x5x3KTV5ECzUJ3m1JkaXbuCK9Wo6vbpkzW4rVqca2temKUF/aij69dKNfNkBXA5G7UMgUJDZe0+e+U+ftvlANAm7vJi/dcZ3MxVaStwtb5mAZrhUAk0Q3BAawyuVkUbaBXAlcz4gNYIHNAmn+OAFtptef26k0F9LYxxXAawOgyVV8/GAlpHcEAzGipzs0lOAjL+lBhY5q0LSAAch6IZrePoFTEEx6LZDBxD4UDrOKCZgAOUITigUdZBPcHhQCNwNKUG6nEO/7cGcCec2+u8x6nmOIJrBK72OZDMoywHAIcAJ3ve49DgSNtZDuxWzXkhjBbgwCI5ARwaBBzzEI5DgEOAAxySAUdiguMQ4BDgAIdkwJGY4DgEOAQ4wCFJcCQmRuBoSmWoRIBDCCGEEELy+gMZURHqDOwgewAAAABJRU5ErkJggg==");
+  pointer-events: none;
+}
+.masthead::before { left: .65rem; }
+.masthead::after { right: .65rem; transform: scaleX(-1); }
+.masthead:has(.profile:not([hidden]))::after { display: block; right: 3.65rem; }
 </style>
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 </head>
@@ -250,7 +263,6 @@ article td, article th { padding: .25rem .5rem; border-bottom: 1px solid var(--l
       <p id="profile-status" role="status" hidden></p>
     </div>
   </details>
-  <p class="kicker">From our family kitchen</p>
   <h1>Family Cookbook</h1>
   <img class="heart" src="./apple-touch-icon.png" width="180" height="180" alt="">
   <div class="flourish" aria-hidden="true"></div>
