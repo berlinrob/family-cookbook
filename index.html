@@ -388,6 +388,14 @@ article td, article th { padding: .25rem .5rem; border-bottom: 1px solid var(--l
 .recipe-columns > section > :first-child { margin-top:0; }
 @media (max-width:760px) { .recipe-columns { grid-template-columns:minmax(0,1fr); } }
 @media print { .recipe-columns { display:block; } }
+.cookbook-version {
+  padding: .65rem 1rem max(1.35rem, env(safe-area-inset-bottom));
+  text-align: center;
+  color: #c7c9bb;
+  font: .72rem/1.4 system-ui, sans-serif;
+  letter-spacing: .06em;
+}
+@media print { .cookbook-version { display: none; } }
 </style>
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 </head>
@@ -435,6 +443,7 @@ article td, article th { padding: .25rem .5rem; border-bottom: 1px solid var(--l
   </aside>
   <article id="recipe" aria-labelledby="recipe-title"></article>
 </main>
+<footer class="cookbook-version">V 1.1</footer>
 <dialog id="recipe-scanner" aria-labelledby="scanner-title">
   <h2 id="scanner-title">Scan a recipe</h2>
   <video id="scanner-video" muted playsinline hidden></video>
