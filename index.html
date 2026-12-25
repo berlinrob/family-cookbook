@@ -1481,6 +1481,53 @@ async function loadRecipes(session, client, email) {
   setSessionDeadline(response, client);
 }
 
+// Increment this identifier together with release.json whenever publishing an update.
+const cookbookBuild = 2026122501;
+let checkingCookbookUpdate = false;
+
+function isCookbookAuthCallback(url) {
+  return url.searchParams.has('code') || url.searchParams.has('error') ||
+    /(?:^#|[&])(?:access_token|error)=/.test(url.hash);
+}
+
+function cookbookUpdateUrl(currentUrl, latestBuild) {
+  const url = new URL(currentUrl);
+  if (!Number.isSafeInteger(latestBuild) || latestBuild <= cookbookBuild ||
+    url.searchParams.get('build') === String(latestBuild)) return null;
+  if (isCookbookAuthCallback(url)) return null;
+  url.searchParams.set('build', String(latestBuild));
+  return url;
+}
+
+async function checkCookbookUpdate() {
+  if (checkingCookbookUpdate || document.hidden ||
+    isCookbookAuthCallback(new URL(location.href))) return;
+  checkingCookbookUpdate = true;
+  try {
+    const release = new URL('./release.json', returnUrl);
+    release.searchParams.set('check', String(Date.now()));
+    const response = await fetch(release, { cache: 'no-store', credentials: 'omit' });
+    if (!response.ok) return;
+    const { build } = await response.json();
+    if (document.hidden || document.querySelector('#recipe-scanner').open ||
+      document.querySelector('#sign-in').disabled) return;
+    const update = cookbookUpdateUrl(location.href, build);
+    if (update) location.replace(update.href);
+  } catch {
+    // A temporary network failure should never prevent the cookbook from opening.
+  } finally {
+    checkingCookbookUpdate = false;
+  }
+}
+
+checkCookbookUpdate();
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) checkCookbookUpdate();
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted) checkCookbookUpdate();
+});
+
 const cookbookTaglines = [
   'I love Jesus, but I cuss a little.',
   'Blessed are those who bring dessert, for they shall be invited back.',
