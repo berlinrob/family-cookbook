@@ -401,16 +401,20 @@ article td, article th { padding: .25rem .5rem; border-bottom: 1px solid var(--l
   font:italic clamp(.95rem,3vw,1.25rem)/1.4 var(--script);
   text-wrap:balance;
 }
+.welcome-card { gap:1.15rem; }
+.welcome-card .welcome-skip:not(:focus-visible) {
+  position:absolute; width:1px; height:1px; min-height:0; padding:0; margin:-1px;
+  overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0;
+}
 </style>
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 </head>
 <body>
 <section id="cookbook-welcome" aria-label="Family Cookbook welcome" hidden>
   <div class="welcome-card">
-    <img src="./cookbook-heart-transparent.png" width="85" height="85" alt="">
     <p>Family Cookbook</p>
     <p class="welcome-tagline" data-cookbook-tagline>Blessed are those who bring dessert, for they shall be invited back.</p>
-    <button type="button" aria-label="Open cookbook">↑ Open cookbook</button>
+    <button class="welcome-skip" type="button">Open cookbook</button>
   </div>
 </section>
 <div class="cookbook-appbar">
@@ -957,17 +961,16 @@ function bindRecipeScanner(recipes, openRecipe) {
   button.hidden = false;
 }
 
-function showCookbookWelcome() {
+function bindCookbookWelcome() {
   const welcome = document.querySelector('#cookbook-welcome');
   const open = welcome.querySelector('button');
-  if (location.hash || new URL(location.href).searchParams.has('code')) return;
   let start;
+  let timer;
   const dismiss = () => {
     clearTimeout(timer);
     welcome.hidden = true;
+    start = undefined;
   };
-  welcome.hidden = false;
-  const timer = setTimeout(dismiss, 3000);
   open.onclick = dismiss;
   welcome.addEventListener('pointerdown', event => {
     start = { id: event.pointerId, x: event.clientX, y: event.clientY };
@@ -979,6 +982,11 @@ function showCookbookWelcome() {
     start = undefined;
   });
   welcome.addEventListener('pointercancel', () => { start = undefined; });
+  return () => {
+    clearTimeout(timer);
+    welcome.hidden = false;
+    timer = setTimeout(dismiss, 3000);
+  };
 }
 
 function leadingQuantity(text) {
@@ -1536,15 +1544,26 @@ function showCookbookTagline() {
   document.querySelectorAll('[data-cookbook-tagline]').forEach(node => { node.textContent = tagline; });
 }
 
-showCookbookTagline();
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) showCookbookTagline();
-});
-window.addEventListener('pageshow', event => {
-  if (event.persisted && !document.hidden) showCookbookTagline();
-});
+const presentCookbookWelcome = bindCookbookWelcome();
+const fromRecipeLink = /^#recipe-/.test(location.hash);
+const returningFromSignIn = new URL(location.href).searchParams.has('code');
+const installedCookbook = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let backgroundSince = null;
 
-showCookbookWelcome();
+showCookbookTagline();
+if (!fromRecipeLink && !returningFromSignIn) presentCookbookWelcome();
+document.addEventListener('visibilitychange', () => {
+  if (!installedCookbook) return;
+  if (document.hidden) {
+    backgroundSince = Date.now();
+  } else if (backgroundSince !== null && Date.now() - backgroundSince >= 1000) {
+    backgroundSince = null;
+    showCookbookTagline();
+    presentCookbookWelcome();
+  } else {
+    backgroundSince = null;
+  }
+});
 
 const callback = new URL(location.href);
 const callbackError = callback.searchParams.has('error') ||
